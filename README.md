@@ -8,6 +8,17 @@ Free and open source, for Windows. Plays CS2 demos, and old CS:GO demos too. On 
 
 **[Download the latest version](https://github.com/kauffinger/cs-demo-ui/releases/latest)** · **[Full guide with screenshots](docs/how-to-use.md)**
 
+## This fork: track your own progress
+
+This fork adds tools to review your own FACEIT games in batches: what got better and what got worse every 10 to 20
+games, in movement, position, utility and aim. Work in progress: [the plan](docs/progress-report-plan.md).
+
+- **Get your demos:** `py -3.14 -I tools\faceit_fetch.py --nickname NAME --open` fetches your recent FACEIT demos,
+  one click on Watch demo per match. Setup (FACEIT API key in `.env`): [FACEIT demos](docs/faceit-demos.md).
+- **Analyse them:** the [shot report](docs/shot-report.md) over those demos; the progress report is next.
+
+These tools connect to FACEIT; the cs-demo-ui download below doesn't.
+
 ## What you need
 
 - A Windows PC with CS2 installed through Steam.

@@ -20,3 +20,6 @@ __pycache__/
 
 # The report page's WebAssembly, built by tools/webreport/build.mjs.
 site/public/report/
+
+# Local secrets (FACEIT_API_KEY).
+.env
