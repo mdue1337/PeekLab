@@ -1316,8 +1316,8 @@ as the tool measures them; this checks the numbers' size, not the measure.
 - **Spread between games:** 21 to 84 first shots per game (40 on average); accuracy per game 33% to 70%, median 49%,
   standard deviation 11 points. Resampling games, not rounds, is what keeps that spread from reading as a change.
 - **The plan's assumptions** against the player's numbers per 15 games: rounds 350 (352), first shots 600 (602),
-  first-shot accuracy 70% (52%), opening deaths per round 10% (7.7%), deaths untraded 75% (81%, 239 deaths), opening
-  duels 70 at 50% (61 at 56%).
+  first-shot accuracy 70% (52%), opening deaths per round 10% (7.9%), deaths untraded 75% (82%, 229 deaths), opening
+  duels 70 at 50% (62 at 55%). The deaths leave out the knife round (finding 76).
 - **Rounds:** the 469 rounds are the real ones; the knife round shares round 1 with the pistol round (finding 76).
 
 ### 76. Deaths table: the victim's state, and a rounds table
@@ -1344,3 +1344,29 @@ all from the victim's last tick alive; `rounds.csv` is new.
 - **Hand check (pending):** `tools/death_check.py make ../reports/faceit.json --player Me --count 20 --check state`
   picked 20 of the player's deaths in 10 demos, rare cases first (5 reloading, 7 holding no gun, 8 as the last
   alive; some overlap).
+
+### 77. Progress report, first version
+
+15 Dec 2026, step 3 of [progress-report-plan.md](progress-report-plan.md):
+[`tools/progress_report.py`](../tools/progress_report.py) with criteria 1, 3, 4 and 5 and the item part of 6, round
+wins as context, the mix of both blocks, and splits by buy.
+
+- **Knife round and openings:** the Go tool marked the knife round's first death as round 1's opening, so the pistol
+  round's opening went uncounted. A round's opening now has to come at or after its newest start (format 12,
+  `TestOpeningAfterRestart`): the player's opening duels in the 20 games went from 77 to 83. Finding 75's death
+  numbers are corrected to leave the knife round out.
+- **Bootstrap** (`test_progress_report.py`): 15 games a block, 23 rounds each, one at 50% and one at 70%: the interval
+  leaves zero (better, or worse for a lower-is-better criterion). Both at 60%: the interval holds zero, "same".
+- **The 20 games in two blocks of 10** (`--block 10`; 15 needs 30 games), older then newer, 90% interval of the change:
+
+  | Criterion | Older | Newer | Change | Interval | Verdict |
+  | --- | --- | --- | --- | --- | --- |
+  | Deaths out of trade range (600 units) | 60.9% of 115 | 57.6% of 132 | −3.3 pts | −12.7 to +6.0 | same |
+  | Deaths with a player advantage, per round | 0.215 of 237 | 0.241 of 232 | +0.026 | −0.053 to +0.100 | same |
+  | First-shot accuracy | 49.6% of 383 | 53.7% of 402 | +4.1 pts | −3.6 to +10.8 | same |
+
+  The first-shot interval is 14 points wide at 10 games a block, wider than finding 75's estimate for 15.
+- **Buy mix:** the player's team was ahead (by $5,000 or more at freeze time end) in 37% of rounds and behind in 21%.
+  Not checked against the demo; the team won 57% of its rounds, which fits a richer side.
+- **Left for later:** ADR and KAST (the tables hold no assists and no knife damage), a watch list of the practise-next
+  moments, and the trend over more than two blocks (the page shows every full block, the verdict only the last two).

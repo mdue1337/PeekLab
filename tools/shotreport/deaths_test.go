@@ -67,3 +67,14 @@ func TestDeathsAlive(t *testing.T) {
 		t.Errorf("no last tick alive: teammates %d, nearest %.0f", d.teammatesAlive, d.nearestTeammate)
 	}
 }
+
+// FACEIT's knife round shares round 1 with the pistol round: its deaths can't open round 1.
+func TestOpeningAfterRestart(t *testing.T) {
+	r := deathsResult()
+	r.data.roundRows = []roundRow{{round: 1, startTick: 200}}
+	rows := analyzeDeaths(r)
+	if rows[0].opening || !rows[1].opening || rows[2].opening {
+		t.Errorf("opening: %v %v %v, want the first death from tick 200", rows[0].opening, rows[1].opening,
+			rows[2].opening)
+	}
+}

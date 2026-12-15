@@ -45,11 +45,15 @@ func analyzeDeaths(r *result) []deathRow {
 	trade := int(math.Round(tradeSeconds * r.tm.tickRate))
 	window := int(math.Round(contactSeconds * r.tm.tickRate))
 	opened := map[int]bool{}
+	starts := map[int]int{} // a restarted round's deaths before its newer start can't open it (CS2)
+	for _, row := range data.roundRows {
+		starts[row.round] = row.startTick
+	}
 	rows := make([]deathRow, len(data.deaths))
 	for i, d := range data.deaths {
 		row := deathRow{death: d, r: r, tradedBy: -1, minAngle: -1, nearestTeammate: -1}
 		alive(&row, data)
-		if !d.afterRoundEnd && !opened[d.round] {
+		if !d.afterRoundEnd && !opened[d.round] && d.tick >= starts[d.round] {
 			row.opening, opened[d.round] = true, true
 		}
 		if row.enemyKill() {

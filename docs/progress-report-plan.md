@@ -77,10 +77,10 @@ The page lists:
 
 | Metric | Rate and samples per block | Change needed |
 | --- | --- | --- |
-| Opening deaths per round | 7.7%, 352 rounds | 3 points |
-| Share of deaths untraded | 81%, 239 deaths | 6 points |
+| Opening deaths per round | 7.9%, 352 rounds | 3 points |
+| Share of deaths untraded | 82%, 229 deaths | 6 points |
 | First-shot accuracy | 52%, 602 first shots | 5 points |
-| Opening duel win rate | 56%, 61 duels | 15 points |
+| Opening duel win rate | 55%, 62 duels | 15 points |
 
 Spread between games makes these larger: first-shot accuracy varies 11 points between the player's games, which alone
 needs about 6.5 points.
@@ -114,8 +114,9 @@ Each step needs Go or Python tests and a numbered finding with its numbers in `v
    winner, each side's players and equipment value. Hand check pending (`death_check.py --check state`): done when 20
    deaths match the demo by hand.
 3. **`tools/progress_report.py`** (stdlib only) with criteria 1, 3, 4, 5 and the item part of 6: reads tables for one
-   Steam ID, sorts games by demo date, makes blocks, compares, writes `progress/<date>.html` and `.csv`. Bootstrap
-   tested on fixed tables (`tools/test_progress_report.py`): one clear change, one with none.
+   Steam ID, sorts games by demo date, makes blocks, compares, writes `<out>/progress/<date>.html` and `.csv`.
+   Built (finding 77); bootstrap tested in `tools/test_progress_report.py`. Not yet: ADR and KAST (no assists in the
+   tables), the practise-next watch list.
 4. **`<demo>.utility.csv`**: criteria 7 and 8. Built (format 10) except kills on an enemy still blind from the flash.
    Done when the flashes and unused grenades of one full game match the demo by hand.
 5. **Line of sight, test first.** Mesh format, licence, and how to match the mesh version to the demo; show the user
