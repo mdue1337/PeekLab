@@ -1296,3 +1296,51 @@ had no dashed limit line to check them against, since a dead player holds no gun
   (`m4\panel-steps\game`, shot e1). Then ◁ TICK twice with the history file: before, "graph starts at tick 172129:
   nothing known before it" and an empty graph; now 1,280 ticks from the file, 14 shot markers, the shots and the line
   back. With watched ticks only, the graph came back before too.
+
+### 75. Progress report baseline: one player's 20 FACEIT games
+
+15 Dec 2026, step 1 of [progress-report-plan.md](progress-report-plan.md): the shot report (format 10) on the user's
+20 newest FACEIT demos (`reports/faceit.json`, 11 to 15 Dec 2026, 469 rounds). The user accepts the movement numbers
+as the tool measures them; this checks the numbers' size, not the measure.
+
+- **First shots in duels**, the player against all players of the 20 games:
+
+  | Guns | Player's shots | Accurate | Lobbies | Median ms too early |
+  | --- | --- | --- | --- | --- |
+  | All | 802 | 52% | 61% | 78.1 |
+  | Rifles | 485 | 47% | 63% | 62.5 |
+  | Pistols | 214 | 56% | 58% | 125.0 |
+  | SMGs | 31 | 32% | 37% | 109.4 |
+  | Snipers | 69 | 81% | 79% | 39.0 |
+
+- **Spread between games:** 21 to 84 first shots per game (40 on average); accuracy per game 33% to 70%, median 49%,
+  standard deviation 11 points. Resampling games, not rounds, is what keeps that spread from reading as a change.
+- **The plan's assumptions** against the player's numbers per 15 games: rounds 350 (352), first shots 600 (602),
+  first-shot accuracy 70% (52%), opening deaths per round 10% (7.7%), deaths untraded 75% (81%, 239 deaths), opening
+  duels 70 at 50% (61 at 56%).
+- **Rounds:** the 469 rounds are the real ones; the knife round shares round 1 with the pistol round (finding 76).
+
+### 76. Deaths table: the victim's state, and a rounds table
+
+15 Dec 2026, step 2 of [progress-report-plan.md](progress-report-plan.md), format 11, on the 20 FACEIT demos of
+finding 75: `deaths.csv` gains teammates and enemies alive, the nearest living teammate, the item in hand and reloading,
+all from the victim's last tick alive; `rounds.csv` is new.
+
+- **Knife round:** every one of the 20 demos starts round 1 twice: FACEIT's knife round, then a restart. Before, its
+  153 deaths (152 knife, 1 world) counted as round 1's. `rounds.csv` keeps the newer start; rows before it are the
+  knife round's. 469 rounds, as `meta.json` says, each with a winner and 5 players a side.
+- **Reloading:** the parser's `IsReloading` (from `weapon_reload`) clears early: on one demo (Cache, 15 Dec) it was set
+  on 4,480 player-ticks, all inside the 12,407 where the weapon's own `m_bInReload` was, about 1.2 s of a 3.3 s
+  reload. The table uses `m_bInReload`: 56 of 3,360 deaths in play (1.7%) were during a reload, 13 with
+  `IsReloading`.
+- **Item in hand** at the 3,360 deaths in play: gun 3,223, grenade 60, knife 55, C4 19, other 3.
+- **Last alive:** 431 deaths had no living teammate (left out of criterion 1). Teammates alive 0 to 4 and enemies 1 to
+  5 on every death.
+- **Unused grenades:** the inventory at the kill never held fewer grenades than on the last tick alive
+  (`death_grenades_lost` 0 on all 20), so the trap of an emptied inventory did not show here; the table reads the last
+  tick alive anyway.
+- **Tests:** `TestDeathsAlive`, `TestRoundRestart`, `TestItemClass` (Go); `pick_state` and `score_state` in
+  `test_death_check.py`.
+- **Hand check (pending):** `tools/death_check.py make ../reports/faceit.json --player Me --count 20 --check state`
+  picked 20 of the player's deaths in 10 demos, rare cases first (5 reloading, 7 holding no gun, 8 as the last
+  alive; some overlap).

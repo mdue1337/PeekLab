@@ -130,6 +130,7 @@ Per demo, in `<out>/tables/<group>/` (the group's label in lower case, other cha
 | `<demo>.players.csv` | every player |
 | `<demo>.deaths.csv` | every death |
 | `<demo>.utility.csv` | every grenade thrown |
+| `<demo>.rounds.csv` | every round |
 | `<demo>.meta.json` | the demo and its checks |
 
 `shots.csv`, in column order:
@@ -170,7 +171,8 @@ columns empty for the world:
 | Kill | `distance_m`, `weapon`, `headshot`, `enemy_kill` (not a suicide, the world or a teammate) |
 | Trade | `opening` (the round's first death), `traded` (a teammate of the victim killed the killer within 5 s; not by the victim's own grenade), `traded_by_steamid`, `trade_ms` |
 | Contact | in the 1 s before the death, the victim's side only: `victim_shots_at_killer` (shot target), `victim_damage_to_killer`, `victim_min_angle_deg` (crosshair to the killer, smallest), `contact` (any shot or damage, or the killer within the on-target tolerance) |
-| Utility | `victim_unused_grenades` and `victim_unused_grenade_value` (price): grenades the victim still held (one per inventory item: a second flash may go uncounted) |
+| Utility | `victim_unused_grenades` and `victim_unused_grenade_value` (price): grenades the victim still held on their last tick alive (one per inventory item: a second flash may go uncounted) |
+| State | on the victim's last tick alive: `victim_teammates_alive`, `victim_enemies_alive` (the victim not counted), `nearest_teammate_units` (feet to feet; empty with none alive), `victim_item` and `victim_item_class` (`gun`, `knife`, `grenade`, `c4`, `other`), `victim_reloading` (the weapon's `m_bInReload`) |
 
 Contact stands in for line of sight. Not checked by hand yet: a wallbang or a spray into smoke counts as contact, an
 enemy seen but never aimed at does not. [`tools/death_check.py`](../tools/death_check.py) makes the check: `make
@@ -185,6 +187,14 @@ the killer?), `score <manifest>` gives the match rate.
 | Detonation | `went_off` (0: thrown as the round ended, or never linked), `air_ms`, `land_x`, `land_y`, `land_z` |
 | Flash | `enemies_flashed` and `teammates_flashed` (blinded 1 s or more; the thrower not a teammate), `enemy_blind_s`, `team_blind_s`, `self_blind_s` (every flash summed) |
 | Damage | `enemy_damage`, `team_damage` (health taken), `enemy_kills`, `team_kills`: an HE's within 2 ticks of it going off, a fire's within 8 s, each going to the thrower's latest of that kind |
+
+`rounds.csv` (CS2 demos; [`rounds.go`](../tools/shotreport/rounds.go)), every round: `demo`, `map`, `round`,
+`start_tick` (freeze time end), `end_tick` and `winner` (`T`, `CT`; empty without a round end), `t_equipment_value`
+and `ct_equipment_value` (each side's `m_unFreezetimeEndEquipmentValue` summed), `t_steamids` and `ct_steamids`
+(space-separated). A round number started again keeps only its newer start: FACEIT's knife round shares round 1 with
+the pistol round, so rows of other tables with that round and a tick before `start_tick` are from the knife round.
+`meta.json`'s `death_checks`: `restarted_rounds`, and `death_grenades_lost` (deaths whose inventory at the kill held
+fewer grenades than on the last tick alive).
 
 `meta.json`'s `grenade_checks`: HE and fire damage in play, and how much of it no grenade took (`damage_unmatched`;
 1 to 9 points of 680 to 1500 per demo on the 7 FACEIT demos of the first run).

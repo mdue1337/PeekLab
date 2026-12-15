@@ -275,6 +275,7 @@ type death struct {
 	victimPos, killerPos   [3]float64
 	unusedGrenades         int // the victim's grenades at death, and their price
 	unusedValue            int
+	lastAlive              aliveState // CS2: the victim's last tick alive; tick 0 when unknown
 }
 
 type shot struct {

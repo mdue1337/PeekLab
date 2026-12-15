@@ -54,3 +54,16 @@ func TestDeaths(t *testing.T) {
 		t.Errorf("no trade or contact: %+v / %+v", rows[2], rows[3])
 	}
 }
+
+func TestDeathsAlive(t *testing.T) {
+	r := deathsResult()
+	r.data.deaths[0].lastAlive = aliveState{tick: 99}
+	rows := analyzeDeaths(r)
+	if d := rows[0]; d.teammatesAlive != 1 || d.enemiesAlive != 2 || d.nearestTeammate != 300 {
+		t.Errorf("victim 1: teammates %d, enemies %d, nearest %.0f; want 1, 2, 300", d.teammatesAlive, d.enemiesAlive,
+			d.nearestTeammate)
+	}
+	if d := rows[1]; d.teammatesAlive != 0 || d.nearestTeammate != -1 {
+		t.Errorf("no last tick alive: teammates %d, nearest %.0f", d.teammatesAlive, d.nearestTeammate)
+	}
+}

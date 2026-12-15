@@ -1,7 +1,7 @@
 # Progress report: plan
 
 Goal: every 10 to 20 FACEIT games, one page that says what got better and what got worse, for one player, in four
-areas: movement, position, utility, aim. Focus areas are movement, position and utility.
+areas: position, movement, utility, aim. It measures what the player controls and can practise.
 
 ## Approach
 
@@ -15,67 +15,123 @@ demos/*.dem ──> shotreport (Go) ──> tables/<demo>.*.csv ──> progress
 A block is the last N games of the player (default 15). The report compares the newest block with the one before, and
 shows the trend over all blocks.
 
-## Metrics
+Go writes raw values (distance in units, blind time in ms, counts). Python holds the thresholds, so a tuned threshold
+needs no new read of every demo. The new tables are for CS2 demos only.
 
-Per round or per duel, so a short match counts less. Each one needs a finding in `validation.md` before it reaches the
-report.
+## Criteria
 
-| Area | Metric | Source |
-| --- | --- | --- |
-| Movement | first-shot accuracy, share fired `moving` / `in_air`, median `ms_too_early` | shots.csv (exists) |
-| Movement | won duels when firing first `accurate` vs `moving` | duels.csv (exists) |
-| Position | deaths per round, share of deaths untraded (no teammate kill on the killer within 5 s) | new deaths.csv |
-| Position | first death of the round (opening deaths) rate, and as T vs CT | new deaths.csv |
-| Position | deaths by place name (`m_szLastPlaceName`), top 3 places you die most and lose most | new deaths.csv |
-| Position | trades given: kills on an enemy within 5 s of it killing a teammate | new deaths.csv |
-| Utility | grenades thrown per round by kind, utility left unused at death (value in $) | new utility.csv |
-| Utility | enemies flashed per flash, mean blind time, team-flash time | new utility.csv |
-| Utility | HE and fire damage per grenade | new utility.csv |
-| Aim | `on_target_ms` (crosshair placement), first-shot hit rate, headshot share | duels.csv, shots.csv |
-| Result | ADR, K/D, round win share | players.csv, rounds |
+Six main criteria get a verdict; the rest are shown without one. At a 90% interval, 20 verdicts would give about 2
+false changes per report. Numbers marked *start* are first guesses to tune.
 
-## Contact instead of line of sight
+| # | Area | Criterion | Definition | Main |
+| --- | --- | --- | --- | --- |
+| 1 | Position | Deaths out of trade range | Share of deaths with no living teammate within 600 units (*start*). Leave out deaths as the last player alive. | Yes |
+| 2 | Position | Deaths exposed to 2+ enemies | Share of deaths where 2 or more living enemies had a clear line to the player. | Yes |
+| 3 | Position | Deaths with a player advantage | Deaths per round while the player's team had more players alive, counted just before the death. | Yes |
+| 4 | Position | Opening duels | The player is the killer or victim in the round's first kill. Attempts per round and win rate, by T and CT. | No |
+| 5 | Movement | First-shot accuracy | As [shot-report.md](shot-report.md) defines it, with median `ms_too_early` next to it. | Yes |
+| 6 | Movement | Deaths not ready to shoot | Share of deaths with a knife, grenade or C4 in hand, or during a reload. | No |
+| 7 | Utility | Unused utility | Value in $ of grenades held at death, per death. | Yes |
+| 8 | Utility | Flash quality | Per flash: enemies blinded 1 s or more (*start*), teammates blinded 1 s or more, and team kills on an enemy still blind from it. | No |
+| 9 | Aim | Crosshair placement | Median angle in degrees between the crosshair and the enemy's head at first sight. | Yes |
+| 10 | Aim | Time to damage | Median ms from first sight to the player's first damage on that enemy. | No |
 
-Demos carry no map geometry, so "the enemy was visible" stands in as contact: in the 1 s before a death, the victim
-shot at the killer (shot target, `shot-report.md`), hurt them, or had them within 2° of the crosshair (as
-`on_target_ms`). Only the victim's side counts: the killer's side is the kill itself.
+**First sight:** the first tick of the sight period that leads to the player's first damage on that enemy. The line must
+be clear and the enemy on the player's screen. Short gaps in the line are bridged (250 ms, *start*).
 
-- Death with contact: a lost fight. Counts toward aim and movement.
-- Death without contact: caught off guard (flank, unchecked angle, crossfire). Counts toward position.
+Also shown, without a verdict: deaths by place name (counts only), trades given, HE and fire damage per grenade,
+grenades thrown by kind. ADR, KAST and round wins are context. K/D and headshot share are left out: they show that
+something changed, not what to practise. `on_target_ms` stays in the shot report but is not crosshair placement here:
+it also counts time with the enemy behind a wall.
 
-Errors: a wallbang or spray into smoke counts as contact; an enemy you saw but never aimed at does not. The window
-(1 s) and the angle (2°) are constants to tune. Before use, check 50 deaths by hand in the HUD and record the match rate
-in `validation.md`.
+Not "share of deaths untraded": a missed trade can be the teammate's mistake, the distance is the player's choice.
 
 ## Better or worse
 
-A metric changes only when the difference beats the noise: bootstrap the per-round values of both blocks (stdlib
-`random`, 2000 draws) and call it better or worse when the 90% interval of the difference leaves zero. Otherwise
-"same". With 15 games about 350 rounds per block, enough for rates; not for rare events (place names get counts only).
+- Compare the newest block (15 games) with the block before.
+- Bootstrap over whole games, not rounds: rounds in one game share the map, team and opponents. Resample games with
+  replacement, 2000 draws, stdlib `random`. Per draw, divide the summed numerator by the summed denominator; for
+  medians, pool the values of the drawn games.
+- A main criterion is better or worse only when the 90% interval of the difference leaves zero. The number of samples
+  and the interval stand next to each verdict.
+- Show the map mix, T/CT mix and buy mix of both blocks: a change in the mix can look like a change in skill.
+- Criteria 4, 5, 9 and 10 also split by buy (equal, player's team ahead, behind). Splits get no verdict.
 
 The page lists:
 
-1. Better: metrics that improved, biggest first.
-2. Worse: metrics that got worse, biggest first.
-3. Practise next: the two worst metrics with the largest gap to a baseline block (optional: FACEIT level 10 demos in a
-   second group), each with 5 example moments.
+1. Better and worse: main criteria that changed, biggest first.
+2. The other criteria and the context, without verdicts.
+3. Practise next: from the main criteria only, each with 5 example moments.
 4. Watch: a watch list (`tools/watch_list.py`) of those moments, playable in the HUD.
+
+**Why games, not rounds.** A simulation, 2 blocks of 15 games, 23 rounds each, no real change:
+
+| Spread between games (SD) | False changes, resampling rounds | False changes, resampling games |
+| --- | --- | --- |
+| 0 points | 10% | 12% |
+| 10 points | 21% | 12% |
+| 15 points | 34% | 10% |
+
+**What 15 games can show.** Smallest change that leaves the interval, with the player's own rates from the baseline
+(finding 75), not counting spread between games:
+
+| Metric | Rate and samples per block | Change needed |
+| --- | --- | --- |
+| Opening deaths per round | 7.7%, 352 rounds | 3 points |
+| Share of deaths untraded | 81%, 239 deaths | 6 points |
+| First-shot accuracy | 52%, 602 first shots | 5 points |
+| Opening duel win rate | 56%, 61 duels | 15 points |
+
+Spread between games makes these larger: first-shot accuracy varies 11 points between the player's games, which alone
+needs about 6.5 points.
+
+## Line of sight
+
+Real line of sight from map collision meshes replaces "contact" (the victim shot at, hurt or aimed near the killer),
+which misses enemies the player never aimed at. [awpy](https://awpy.readthedocs.io/en/stable/visibility.html) publishes
+meshes per map and game version and a `VisibilityChecker` (`is_visible(a, b)`), in Hammer units like the demo.
+
+- Static geometry only: no smokes, moving doors or penetration. Lines go from eye positions (the samples hold them).
+- A first sight with an active smoke near the line is left out.
+- Line to the head and to the chest: either clear counts.
+- Preferably in Go, inside the shot report, where the per-tick samples are. The Python tools stay stdlib only: awpy
+  only with the user's OK.
+- No mesh for a map or version: columns empty, not 0.
+
+It also splits deaths: *caught off guard* (the killer never visible on the player's screen in the 1 s before the death)
+and *lost fight* (all other deaths to an enemy). The `contact` columns of `deaths.csv` stay but the report stops using
+them.
 
 ## Steps
 
-1. **Baseline run, no code.** Download 20 FACEIT demos by hand, run `tools/shot_report.py` with your Steam ID. Check the
-   movement numbers make sense on your games.
-2. **Deaths table** (built, hand check pending) in `tools/shotreport`: `<demo>.deaths.csv` (tick, round, victim, killer, weapon, place, victim and
-   killer positions, traded, opening) and a rounds table (winner, side, economy). Go test, finding in `validation.md`.
-3. **Utility table** (built): `<demo>.utility.csv` from grenade events (thrown, detonate, `player_blind`, `player_hurt` by
-   grenade, team of each blinded player), plus utility in the inventory at death. Go test, finding.
-4. **`tools/progress_report.py`** (stdlib only): reads tables for one Steam ID, sorts games by demo date, makes blocks,
-   compares, writes `progress/<date>.html` and `progress/<date>.csv`. Test with fixed tables
-   (`tools/test_progress_report.py`).
-5. **FACEIT downloader** `tools/faceit_fetch.py` (stdlib only), below.
-6. **One command**: `tools/progress.ps1` fetches new demos, reads only those (tables are cached per demo) and writes the
+Each step needs Go or Python tests and a numbered finding with its numbers in `validation.md`. Stop after each step.
+
+1. **Baseline.** The current shot report on about 20 of the player's FACEIT demos. Done when the user agrees the
+   movement numbers look right.
+2. **`<demo>.deaths.csv` and `<demo>.rounds.csv`**: criteria 1, 3, 4 and the item part of 6. Built (format 11, finding
+   76): deaths with tick, round, both players, weapon, place, positions, opening, traded, and from the victim's last
+   tick alive the players alive on each side, the nearest living teammate, the item in hand and reloading; rounds with
+   winner, each side's players and equipment value. Hand check pending (`death_check.py --check state`): done when 20
+   deaths match the demo by hand.
+3. **`tools/progress_report.py`** (stdlib only) with criteria 1, 3, 4, 5 and the item part of 6: reads tables for one
+   Steam ID, sorts games by demo date, makes blocks, compares, writes `progress/<date>.html` and `.csv`. Bootstrap
+   tested on fixed tables (`tools/test_progress_report.py`): one clear change, one with none.
+4. **`<demo>.utility.csv`**: criteria 7 and 8. Built (format 10) except kills on an enemy still blind from the flash.
+   Done when the flashes and unused grenades of one full game match the demo by hand.
+5. **Line of sight, test first.** Mesh format, licence, and how to match the mesh version to the demo; show the user
+   before building more. Then: gun kills with `PenetratedObjects` 0 and `ThroughSmoke` false should almost all have a
+   clear line (report the share), and 50 deaths checked by hand in the HUD (`tools/death_check.py`; report the match
+   rate).
+6. **Criteria 2, 9 and 10** and the off-guard split, only after step 5 passes.
+7. **One command**: `tools/progress.ps1` fetches new demos, reads only those (tables are cached per demo) and writes the
    report when a block is full.
-7. **Later, only if wanted**: a Claude summary of the page in plain words.
+8. **Later, only if wanted**: a Claude summary of the page in plain words.
+
+## Not verified
+
+- **awpy:** facts from its documentation only; the `.mesh` format is not described there.
+- **Knife rounds:** settled (finding 76): rows of round 1 before `rounds.csv`'s `start_tick` are the knife round's;
+  the report drops them.
 
 ## FACEIT downloader
 
@@ -86,4 +142,3 @@ grants the Downloads API scope.
 
 - Place names come from the map's nav areas; some spots share one name. Good enough for "where you die", not for
   exact angles.
-- Positioning without line of sight relies on contact (above); its error rate comes from the hand check.

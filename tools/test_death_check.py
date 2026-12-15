@@ -28,6 +28,25 @@ class DeathCheck(unittest.TestCase):
                  {"demo": "d", "tick": "3", "saw": " n"}, {"demo": "d", "tick": "4", "saw": ""}]
         self.assertEqual(death_check.score(sheet, key), (3, 2, {"1": (1, 1), "0": (2, 1)}))
 
+    def test_pick_state_rare_first_and_restart(self):
+        def state(tick, reloading="0", cls="gun", mates="2", rnd="2"):
+            d = death(tick, "1")
+            d.update(round=rnd, victim_reloading=reloading, victim_item_class=cls, victim_teammates_alive=mates)
+            return d
+
+        deaths = [state(t) for t in range(100)] + [state(200, reloading="1"), state(201, cls="knife"),
+                                                   state(202, mates="0"), state(203, mates=""),
+                                                   state(5, reloading="1", rnd="1")]  # before round 1's restart
+        chosen = death_check.pick_state(deaths, {ME}, 8, {("d", "1"): 50})
+        ticks = [int(d["tick"]) for d in chosen]
+        self.assertEqual(len(chosen), 8)
+        self.assertTrue({200, 201, 202} <= set(ticks))
+        self.assertNotIn(203, ticks)
+        self.assertNotIn(5, ticks)
+
+    def test_score_state(self):
+        self.assertEqual(death_check.score_state([{"ok": "y"}, {"ok": "N"}, {"ok": ""}, {"ok": "yes"}]), (3, 2))
+
 
 if __name__ == "__main__":
     unittest.main()

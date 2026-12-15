@@ -15,7 +15,7 @@ import (
 )
 
 // Bump with any column or rule change (docs/shot-report.md): tools/shot_report.py rebuilds older tables.
-const formatVersion = 10
+const formatVersion = 11
 
 func main() {
 	outDir := flag.String("out", "", "folder for the tables")
@@ -101,6 +101,7 @@ func process(path, outDir string) (string, error) {
 		writePlayers(base+".players.csv", r),
 		writeDeaths(base+".deaths.csv", r),
 		writeUtility(base+".utility.csv", r),
+		writeRounds(base+".rounds.csv", r),
 		writeMeta(base+".meta.json", r),
 	); err != nil {
 		return "", err
@@ -569,6 +570,10 @@ func writeMeta(path string, r *result) error {
 		"grenade_checks": map[string]any{
 			"damage":           d.diag.grenadeDamage,
 			"damage_unmatched": d.diag.grenadeDamageUnmatched,
+		},
+		"death_checks": map[string]any{
+			"restarted_rounds":    d.diag.restartedRounds,
+			"death_grenades_lost": d.diag.deathGrenadesLost,
 		},
 		"shot_checks": map[string]any{
 			"fire_bullets":               d.diag.fireBullets,

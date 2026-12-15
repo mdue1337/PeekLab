@@ -29,3 +29,32 @@ func TestGrenadeKind(t *testing.T) {
 		}
 	}
 }
+
+// A round number started again (FACEIT's knife round, then round 1 for real) keeps only the newer start.
+func TestRoundRestart(t *testing.T) {
+	c := &collector{data: &demoData{}}
+	c.openRound(1, 100)
+	c.roundTeam[0], c.roundValue[0] = 2, 200
+	c.closeRound(150, 3)
+	c.openRound(1, 200)
+	c.roundTeam[0], c.roundTeam[1], c.roundValue[0], c.roundValue[1] = 2, 3, 800, 1000
+	c.closeRound(300, 2)
+	c.openRound(2, 400)
+	c.closeRound(0, 0) // the demo ended in round 2
+	rows := c.data.roundRows
+	if len(rows) != 2 || rows[0].startTick != 200 || rows[0].winner != 2 || rows[0].value != [4]int{0, 0, 800, 1000} ||
+		rows[1].endTick != 0 || c.data.diag.restartedRounds != 1 {
+		t.Errorf("rounds %+v, restarted %d", rows, c.data.diag.restartedRounds)
+	}
+}
+
+func TestItemClass(t *testing.T) {
+	for typ, want := range map[common.EquipmentType]string{
+		common.EqAK47: "gun", common.EqKnife: "knife", common.EqBomb: "c4", common.EqFlash: "grenade",
+		common.EqZeus: "other",
+	} {
+		if got := itemClass(&common.Equipment{Type: typ}); got != want {
+			t.Errorf("%v: %q, want %q", typ, got, want)
+		}
+	}
+}

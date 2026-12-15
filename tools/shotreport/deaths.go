@@ -25,6 +25,10 @@ type deathRow struct {
 	damageKiller  int
 	minAngle      float64 // the victim's crosshair to the killer, smallest over the window; -1 without samples
 	aimed         bool
+	// On the victim's last tick alive (CS2): the living players on each side, the victim not counted, and the
+	// nearest living teammate's distance in units (-1 when none).
+	teammatesAlive, enemiesAlive int
+	nearestTeammate              float64
 }
 
 func (d deathRow) enemyKill() bool {
@@ -43,7 +47,8 @@ func analyzeDeaths(r *result) []deathRow {
 	opened := map[int]bool{}
 	rows := make([]deathRow, len(data.deaths))
 	for i, d := range data.deaths {
-		row := deathRow{death: d, r: r, tradedBy: -1, minAngle: -1}
+		row := deathRow{death: d, r: r, tradedBy: -1, minAngle: -1, nearestTeammate: -1}
+		alive(&row, data)
 		if !d.afterRoundEnd && !opened[d.round] {
 			row.opening, opened[d.round] = true, true
 		}
@@ -64,6 +69,43 @@ func analyzeDeaths(r *result) []deathRow {
 		rows[i] = row
 	}
 	return rows
+}
+
+// alive counts the players alive on the victim's last tick and finds the nearest teammate, feet to feet.
+func alive(row *deathRow, data *demoData) {
+	tick := row.lastAlive.tick
+	if tick == 0 {
+		return
+	}
+	victim := data.tracks[row.victim]
+	i := victim.at(tick)
+	if i < 0 || victim.samples[i].tick != tick {
+		return
+	}
+	from := feet(victim.samples[i])
+	for index, t := range data.tracks {
+		j := t.at(tick)
+		if index == row.victim || j < 0 || t.samples[j].tick != tick {
+			continue
+		}
+		s := t.samples[j]
+		switch {
+		case s.team == row.victimTeam:
+			row.teammatesAlive++
+			to := feet(s)
+			distance := math.Sqrt((to[0]-from[0])*(to[0]-from[0]) + (to[1]-from[1])*(to[1]-from[1]) +
+				(to[2]-from[2])*(to[2]-from[2]))
+			if row.nearestTeammate < 0 || distance < row.nearestTeammate {
+				row.nearestTeammate = distance
+			}
+		case s.team == 2 || s.team == 3:
+			row.enemiesAlive++
+		}
+	}
+}
+
+func feet(s sample) [3]float64 {
+	return [3]float64{float64(s.eye[0]), float64(s.eye[1]), float64(s.feetZ)}
 }
 
 func contact(row *deathRow, data *demoData, window int) {
@@ -184,6 +226,12 @@ var deathColumns = slices.Concat(
 		{"victim_min_angle_deg", func(d deathRow) string { return when(d.minAngle >= 0, num(d.minAngle, 1)) }},
 		{"victim_unused_grenades", func(d deathRow) string { return strconv.Itoa(d.unusedGrenades) }},
 		{"victim_unused_grenade_value", func(d deathRow) string { return strconv.Itoa(d.unusedValue) }},
+		{"victim_teammates_alive", func(d deathRow) string { return when(d.lastAlive.tick > 0, strconv.Itoa(d.teammatesAlive)) }},
+		{"victim_enemies_alive", func(d deathRow) string { return when(d.lastAlive.tick > 0, strconv.Itoa(d.enemiesAlive)) }},
+		{"nearest_teammate_units", func(d deathRow) string { return when(d.nearestTeammate >= 0, num(d.nearestTeammate, 0)) }},
+		{"victim_item", func(d deathRow) string { return d.lastAlive.item }},
+		{"victim_item_class", func(d deathRow) string { return d.lastAlive.class }},
+		{"victim_reloading", func(d deathRow) string { return when(d.lastAlive.tick > 0, flag01(d.lastAlive.reloading)) }},
 	},
 )
 

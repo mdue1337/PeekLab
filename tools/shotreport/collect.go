@@ -32,6 +32,7 @@ type demoData struct {
 	deaths     []death
 	grenades   []grenade
 	roundEnds  map[int]int
+	roundRows  []roundRow
 	rounds     int
 	warnings   map[string]int
 	diag       collectDiagnostics
@@ -69,6 +70,9 @@ type collectDiagnostics struct {
 
 	grenadeDamage          int // HE and fire damage in play
 	grenadeDamageUnmatched int // of it, not put down to a grenade of the attacker that went off
+
+	restartedRounds   int // round numbers started again (FACEIT's knife round)
+	deathGrenadesLost int // deaths whose inventory at the kill held fewer grenades than on the last tick alive
 }
 
 type pendingShot struct {
@@ -114,6 +118,11 @@ type collector struct {
 	lastClip        map[uint64]int
 	weaponFireShots []*shot
 	gameShots       []*shot
+
+	lastAlive  map[int]aliveState
+	roundOpen  bool
+	roundTeam  map[int]int // the side each living player was on this round
+	roundValue map[int]int // equipment value at freeze time end
 }
 
 type heldGun struct {
@@ -306,7 +315,8 @@ func collect(path string) (data *demoData, err error) {
 		diag:       collectDiagnostics{walkPercent: map[int]int{}},
 	}
 	c := &collector{parser: parser, data: data, bySteamID: map[uint64]int{}, lastTick: -1,
-		lastHeld: map[int]heldGun{}, diedSince: map[int]bool{}, lastClip: map[uint64]int{}}
+		lastHeld: map[int]heldGun{}, diedSince: map[int]bool{}, lastClip: map[uint64]int{},
+		lastAlive: map[int]aliveState{}}
 
 	parser.RegisterNetMessageHandler(func(m *msg.CDemoFileHeader) {
 		data.mapName, data.server = m.GetMapName(), m.GetServerName()
@@ -322,14 +332,16 @@ func collect(path string) (data *demoData, err error) {
 		}
 		c.round = state.TotalRoundsPlayed() + 1
 		c.roundStartTick = state.IngameTick()
+		c.openRound(c.round, c.roundStartTick)
 		c.afterRoundEnd = false
 		if c.round > data.rounds {
 			data.rounds = c.round
 		}
 	})
-	parser.RegisterEventHandler(func(events.RoundEnd) {
+	parser.RegisterEventHandler(func(e events.RoundEnd) {
 		if c.round > 0 && !parser.GameState().IsWarmupPeriod() {
 			data.roundEnds[c.round] = parser.GameState().IngameTick()
+			c.closeRound(data.roundEnds[c.round], int(e.Winner))
 			c.afterRoundEnd = true
 		}
 	})
@@ -390,6 +402,12 @@ func collect(path string) (data *demoData, err error) {
 			victimPos: vec(e.Victim.Position()), afterRoundEnd: c.afterRoundEnd,
 		}
 		d.unusedGrenades, d.unusedValue = unusedUtility(e.Victim)
+		if last, ok := c.lastAlive[victim]; ok {
+			if d.unusedGrenades < last.grenades {
+				data.diag.deathGrenadesLost++
+			}
+			d.lastAlive, d.unusedGrenades, d.unusedValue = last, last.grenades, last.cost
+		}
 		if e.Killer != nil {
 			d.killerTeam, d.killerPlace, d.killerPos = int(e.Killer.Team), e.Killer.LastPlaceName(), vec(e.Killer.Position())
 		}
@@ -434,6 +452,7 @@ func collect(path string) (data *demoData, err error) {
 		return nil, fmt.Errorf("%s: no tick rate", path)
 	}
 	data.lastTick = c.lastTick
+	c.closeRound(0, 0)
 	data.shots, data.shotSource = chooseShots(c.gameShots, c.weaponFireShots, &data.diag)
 	return data, nil
 }
@@ -685,6 +704,7 @@ func (c *collector) recordTick(tick int, players []*common.Player) {
 		}
 		t := c.data.tracks[a.index]
 		t.samples = append(t.samples, s)
+		c.noteAlive(a.index, tick, p)
 
 		c.lastHeld[a.index] = heldGun{tick: tick, item: s.item, maxSpeed: maxSpeed, scoped: scoped, mode: k,
 			penalty: s.penalty, hasPenalty: s.hasPenalty}
