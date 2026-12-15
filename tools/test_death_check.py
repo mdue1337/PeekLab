@@ -47,6 +47,21 @@ class DeathCheck(unittest.TestCase):
     def test_score_state(self):
         self.assertEqual(death_check.score_state([{"ok": "y"}, {"ok": "N"}, {"ok": ""}, {"ok": "yes"}]), (3, 2))
 
+    def test_utility_rows_newest_demo(self):
+        def flash(demo, tick, who=ME, kind="flash"):
+            return {"demo": demo, "tick": str(tick), "round": "1", "thrower_steamid": who, "kind": kind,
+                    "after_round_end": "0", "throw_place": "A", "enemies_flashed": "1", "teammates_flashed": "0",
+                    "blind_kills": "0"}
+
+        grenades = [flash("a", 10), flash("b", 30), flash("b", 20), flash("b", 5, who="x"), flash("b", 6, kind="he")]
+        deaths = [{**death(25, "1"), "demo": "b", "round": "1", "victim_place": "B", "victim_unused_grenades": "1",
+                   "victim_unused_grenade_value": "300"}]
+        players = [{"demo": "b", "steamid": ME, "slot": "4"}]
+        demo, rows = death_check.utility_rows(grenades, deaths, players, {ME})
+        self.assertEqual(demo, "b")
+        self.assertEqual([(r["what"], r["tick"]) for r in rows], [("flash", "20"), ("death", "25"), ("flash", "30")])
+        self.assertEqual(rows[0]["slot"], "4")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -34,8 +34,9 @@ BUYS = ("equal", "ahead", "behind")
 class Game:
     """One demo seen from one player: their rounds, deaths and first shots in duels, knife round left out."""
 
-    def __init__(self, name, map_name, rounds, deaths, shots):
+    def __init__(self, name, map_name, rounds, deaths, shots, grenades=(), damage=(), duels=()):
         self.name, self.map, self.rounds, self.deaths, self.shots = name, map_name, rounds, deaths, shots
+        self.grenades, self.damage, self.duels = list(grenades), list(damage), list(duels)
 
 
 def load_game(folder, stem, steamids):
@@ -61,15 +62,73 @@ def load_game(folder, stem, steamids):
     shots = [s for s in shot_report.read_csv(folder / (stem + ".shots.csv"))
              if s["steamid"] in steamids and s["burst_shot"] == "1" and s["duel"] and s["category"] in GUNS
              and in_play(s)]
+    grenades = [r for r in shot_report.read_csv(folder / (stem + ".utility.csv"))
+                if r["thrower_steamid"] in steamids and in_play(r)]
+    damage = [r for r in shot_report.read_csv(folder / (stem + ".damage.csv")) if in_play(r)]
+    duels = [r for r in shot_report.read_csv(folder / (stem + ".duels.csv"))
+             if r["round"] in rounds and int(r["start_tick"]) >= starts[r["round"]]
+             and steamids & {r["a_steamid"], r["b_steamid"]}]
     map_name = deaths[0]["map"] if deaths else shots[0]["map"] if shots else ""
-    return Game(stem, map_name, rounds, deaths, shots)
+    return Game(stem, map_name, rounds, deaths, shots, grenades, damage, duels)
 
 
-# Each criterion of a game gives (rows counted, denominator) for a rate, or (values, None) for a median. The rows
-# counted are the example moments.
+# Each criterion of a game gives (rows counted, denominator) for a rate, (numbers, denominator) for a sum per
+# denominator, or (values, None) for a median. A rate's rows counted are its example moments.
 def my_deaths(g, ids):
     return [d for d in g.deaths
             if d["victim_steamid"] in ids and d["enemy_kill"] == "1" and d["victim_teammates_alive"]]
+
+
+def kills(g, ids):
+    return [d for d in g.deaths if d["killer_steamid"] in ids and d["enemy_kill"] == "1"]
+
+
+def all_my_deaths(g, ids):
+    return [d for d in g.deaths if d["victim_steamid"] in ids]
+
+
+def nades(g, *kinds):
+    return [r for r in g.grenades if r["kind"] in kinds]
+
+
+def enemy_damage(g, ids):
+    return [int(d["health_damage"]) for d in g.damage
+            if d["attacker_steamid"] in ids and d["attacker_team"] and d["attacker_team"] != d["victim_team"]]
+
+
+def kast_rounds(g, ids):
+    """Rounds with a kill, an assist, survival or a traded death."""
+    good = set()
+    for d in g.deaths:
+        if d["enemy_kill"] == "1" and (d["killer_steamid"] in ids or d["assister_steamid"] in ids):
+            good.add(d["round"])
+    died = {d["round"]: d for d in all_my_deaths(g, ids)}
+    good |= {r for r in g.rounds if r not in died or died[r]["traded"] == "1"}
+    return [g.rounds[r] for r in sorted(good)]
+
+
+def multi_kill_rounds(g, ids, at_least=2):
+    per = {}
+    for d in kills(g, ids):
+        per[d["round"]] = per.get(d["round"], 0) + 1
+    return [g.rounds[r] for r, n in per.items() if n >= at_least]
+
+
+def clutches(g, ids):
+    """Rounds where a teammate's death left the player alone against at least one enemy: (round, won)."""
+    died = {d["round"]: int(d["tick"]) for d in all_my_deaths(g, ids)}
+    rounds = {}
+    for d in g.deaths:
+        r = d["round"]
+        if (d["victim_steamid"] not in ids and d["victim_team"] == g.rounds[r]["side"]
+                and d["victim_teammates_alive"] == "1" and d["victim_enemies_alive"] not in ("", "0")
+                and int(d["tick"]) < died.get(r, 1 << 62)):
+            rounds.setdefault(r, d)
+    return list(rounds.values())
+
+
+def duels_mine(g, ids):
+    return [(d, "a" if d["a_steamid"] in ids else "b") for d in g.duels]
 
 
 def openings(g, ids, side=None):
@@ -120,8 +179,59 @@ for _side in ("T", "CT"):
          lambda g, ids, s=_side: ([d for d in openings(g, ids, s) if d["killer_steamid"] in ids],
                                   len(openings(g, ids, s)))),
     ]
-CRITERIA.append(("round_wins", "Rounds won", "Context", False, "rate", False, "%",
-                 lambda g, ids: ([r for r in g.rounds.values() if r["won"]], len(g.rounds))))
+CRITERIA += [
+    ("unused_utility", "Unused utility at death, $ per death", "Utility", True, "sum", True, " $",
+     lambda g, ids: ([int(d["victim_unused_grenade_value"]) for d in my_deaths(g, ids)], len(my_deaths(g, ids)))),
+    ("enemies_flashed", "Enemies flashed per flash (1 s or more)", "Utility", False, "sum", False, "",
+     lambda g, ids: ([int(r["enemies_flashed"]) for r in nades(g, "flash")], len(nades(g, "flash")))),
+    ("teammates_flashed", "Teammates flashed per flash", "Utility", False, "sum", True, "",
+     lambda g, ids: ([int(r["teammates_flashed"]) for r in nades(g, "flash")], len(nades(g, "flash")))),
+    ("blind_kills", "Kills on an enemy blind from it, per flash", "Utility", False, "sum", False, "",
+     lambda g, ids: ([int(r["blind_kills"]) for r in nades(g, "flash")], len(nades(g, "flash")))),
+    ("enemy_blind_s", "Enemy blind time per flash, s", "Utility", False, "sum", False, "",
+     lambda g, ids: ([float(r["enemy_blind_s"]) for r in nades(g, "flash")], len(nades(g, "flash")))),
+    ("he_damage", "Damage per HE", "Utility", False, "sum", False, "",
+     lambda g, ids: ([int(r["enemy_damage"]) for r in nades(g, "he")], len(nades(g, "he")))),
+    ("fire_damage", "Damage per molotov or incendiary", "Utility", False, "sum", False, "",
+     lambda g, ids: ([int(r["enemy_damage"]) for r in nades(g, "molotov", "incendiary")],
+                     len(nades(g, "molotov", "incendiary")))),
+    ("trades_given", "Trades given per round", "Position", False, "rate", False, "",
+     lambda g, ids: ([d for d in g.deaths if d["traded_by_steamid"] in ids], len(g.rounds))),
+    ("deaths_traded", "Own deaths traded", "Position", False, "rate", False, "%",
+     lambda g, ids: ([d for d in my_deaths(g, ids) if d["traded"] == "1"], len(my_deaths(g, ids)))),
+]
+for _kind, _label in (("flash", "Flashes"), ("smoke", "Smokes"), ("he", "HEs"), ("fire", "Molotovs and incendiaries")):
+    CRITERIA.append((f"thrown_{_kind}", f"{_label} thrown per round", "Utility", False, "rate", None, "",
+                     lambda g, ids, k=_kind: (nades(g, *(("molotov", "incendiary") if k == "fire" else (k,))),
+                                              len(g.rounds))))
+CRITERIA += [
+    ("round_wins", "Rounds won", "Context", False, "rate", False, "%",
+     lambda g, ids: ([r for r in g.rounds.values() if r["won"]], len(g.rounds))),
+    ("adr", "ADR (damage per round)", "Context", False, "sum", False, "",
+     lambda g, ids: (enemy_damage(g, ids), len(g.rounds))),
+    ("kast", "KAST", "Context", False, "rate", False, "%", lambda g, ids: (kast_rounds(g, ids), len(g.rounds))),
+    ("kills_per_round", "Kills per round", "Context", False, "rate", False, "",
+     lambda g, ids: (kills(g, ids), len(g.rounds))),
+    ("deaths_per_round", "Deaths per round", "Context", False, "rate", True, "",
+     lambda g, ids: (all_my_deaths(g, ids), len(g.rounds))),
+    ("kd", "Kills per death", "Context", False, "rate", False, "",
+     lambda g, ids: (kills(g, ids), len(all_my_deaths(g, ids)))),
+    ("headshots", "Headshot kills", "Context", False, "rate", False, "%",
+     lambda g, ids: ([d for d in kills(g, ids) if d["headshot"] == "1"], len(kills(g, ids)))),
+    ("assists", "Assists per round", "Context", False, "rate", False, "",
+     lambda g, ids: ([d for d in g.deaths if d["assister_steamid"] in ids and d["enemy_kill"] == "1"],
+                     len(g.rounds))),
+    ("flash_assists", "Flash assists per round", "Context", False, "rate", False, "",
+     lambda g, ids: ([d for d in g.deaths if d["assister_steamid"] in ids and d["assisted_flash"] == "1"],
+                     len(g.rounds))),
+    ("multi_kills", "Rounds with 2 or more kills", "Context", False, "rate", False, "%",
+     lambda g, ids: (multi_kill_rounds(g, ids), len(g.rounds))),
+    ("clutches", "Clutches (alone, 1 v 1 or more) won", "Context", False, "rate", False, "%",
+     lambda g, ids: ([d for d in clutches(g, ids) if g.rounds[d["round"]]["won"]], len(clutches(g, ids)))),
+    ("duels_won", "Duels won", "Context", False, "rate", False, "%",
+     lambda g, ids: ([d for d, side in duels_mine(g, ids) if d["winner"] == side],
+                     sum(d["winner"] in ("a", "b") for d, _ in duels_mine(g, ids)))),
+]
 for _buy in BUYS:
     CRITERIA += [
         (f"first_shot_accuracy_{_buy}", f"First-shot accuracy, buy {_buy}", "Split", False, "rate", False, "%",
@@ -133,12 +243,15 @@ for _buy in BUYS:
 
 
 # Practise next's example moments: what a criterion counts when lower is better, else these.
-EXAMPLES = {"first_shot_accuracy": over_line}
+EXAMPLES = {
+    "first_shot_accuracy": lambda g, ids: over_line(g),
+    "unused_utility": lambda g, ids: [d for d in my_deaths(g, ids) if d["victim_unused_grenade_value"] != "0"],
+}
 
 
 def examples(key, lower, g, ids, counted):
     if key in EXAMPLES:
-        return EXAMPLES[key](g)
+        return EXAMPLES[key](g, ids)
     return counted if lower else []
 
 
@@ -148,7 +261,9 @@ def estimate(kind, per_game):
         pooled = [v for values, _ in per_game for v in values]
         return statistics.median(pooled) if pooled else None
     den = sum(d for _, d in per_game)
-    return sum(len(rows) for rows, _ in per_game) / den if den else None
+    if not den:
+        return None
+    return sum(sum(v) if kind == "sum" else len(v) for v, _ in per_game) / den
 
 
 def samples(kind, per_game):
@@ -185,23 +300,32 @@ def fmt(value, unit):
         return ""
     if unit == "%":
         return f"{100 * value:.1f}%"
-    return f"{value:.0f}{unit}" if unit else f"{value:.3f}"
+    if unit == " $":
+        return f"${value:.0f}"
+    return f"{value:.0f}{unit}" if unit else f"{value:.2f}"
 
 
 def fmt_diff(value, unit):
     if unit == "%":
         return f"{100 * value:+.1f} pts"
-    return f"{value:+.0f}{unit}" if unit else f"{value:+.3f}"
+    if unit == " $":
+        return f"{value:+.0f} $"
+    return f"{value:+.0f}{unit}" if unit else f"{value:+.2f}"
 
 
-def mix(games):
+def mix(games, ids):
     rounds = [r for g in games for r in g.rounds.values()]
+    places = {}
+    for g in games:
+        for d in all_my_deaths(g, ids):
+            places[d["victim_place"]] = places.get(d["victim_place"], 0) + 1
     maps = {}
     for g in games:
         maps[g.map] = maps.get(g.map, 0) + 1
     return {
         "maps": ", ".join(f"{m.removeprefix('de_')} {n}" for m, n in sorted(maps.items(), key=lambda x: -x[1])),
         "sides": " / ".join(f"{s} {100 * sum(r['side'] == s for r in rounds) / len(rounds):.0f}%" for s in ("T", "CT")),
+        "places": ", ".join(f"{p or '?'} {n}" for p, n in sorted(places.items(), key=lambda x: -x[1])[:5]),
         "buys": " / ".join(f"{b} {100 * sum(r['buy'] == b for r in rounds) / len(rounds):.0f}%" for b in BUYS),
     }
 
@@ -226,7 +350,7 @@ def analyse(games, ids, block, seed=1):
     return blocks, rows
 
 
-def page(player, blocks, rows, block):
+def page(player, blocks, rows, block, ids):
     e = html.escape
     out = [f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Progress: {e(player)}</title>
@@ -281,9 +405,10 @@ th {{ color: #8a9096; }} td.n {{ text-align: right; font-variant-numeric: tabula
                        f'<td class="n">{" / ".join(str(n) for n in r["n"])}</td></tr>')
         out.append("</table>")
 
-    out.append(f"<h2>Mix</h2><table><tr><th></th>{head}</tr>")
-    mixes = [mix(b) for b in blocks]
-    for key, label in (("maps", "Maps"), ("sides", "Rounds by side"), ("buys", "Rounds by buy")):
+    out.append(f"<h2>Mix and places</h2><table><tr><th></th>{head}</tr>")
+    mixes = [mix(b, ids) for b in blocks]
+    for key, label in (("maps", "Maps"), ("sides", "Rounds by side"), ("buys", "Rounds by buy"),
+                       ("places", "Where you die most")):
         out.append(f"<tr><td>{label}</td>" + "".join(f"<td>{e(m[key])}</td>" for m in mixes) + "</tr>")
     out.append(f'</table><p class="note">Buy: equal when the sides\' equipment values at freeze time end are within '
                f"${BUY_EQUAL_GAP:,}. Trade range {TRADE_RANGE_UNITS} units.</p></body></html>\n")
@@ -329,7 +454,8 @@ def main(argv=None):
     folder = manifest["out"] / "progress"
     folder.mkdir(parents=True, exist_ok=True)
     stem = folder / datetime.date.today().isoformat()
-    stem.with_suffix(".html").write_text(page(args.player, blocks, rows, args.block), encoding="utf-8", newline="\n")
+    text = page(args.player, blocks, rows, args.block, ids)
+    stem.with_suffix(".html").write_text(text, encoding="utf-8", newline="\n")
     shot_report.write_rows(stem.with_suffix(".csv"), csv_rows(blocks, rows))
     print(f"{len(games)} games, {len(blocks)} block(s) -> {stem.with_suffix('.html')}")
     return 0

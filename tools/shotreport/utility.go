@@ -33,6 +33,7 @@ type grenade struct {
 	enemyBlind, teamBlind, selfBlind time.Duration
 	enemyDamage, teamDamage          int
 	enemyKills, teamKills            int
+	blindKills                       int // enemies killed by the thrower's team while still blind from it
 }
 
 func grenadeKind(t common.EquipmentType) string {
@@ -90,6 +91,9 @@ func (c *collector) registerUtility(parser *demoinfocs.Parser) {
 		return -1
 	}
 	fire := func(kind string) bool { return kind == "molotov" || kind == "incendiary" }
+	// Each enemy's latest flash from a thrower: the grenade and the tick its blindness ends.
+	type blindness struct{ grenade, until int }
+	blinded := map[int]blindness{}
 
 	parser.RegisterEventHandler(func(e events.GrenadeProjectileThrow) {
 		p := e.Projectile
@@ -152,6 +156,20 @@ func (c *collector) registerUtility(parser *demoinfocs.Parser) {
 		default:
 			g.enemiesFlashed += long
 			g.enemyBlind += blind
+			until := parser.GameState().IngameTick() + int(blind.Seconds()*parser.TickRate())
+			if b, ok := blinded[c.trackOf(e.Player)]; !ok || until > b.until {
+				blinded[c.trackOf(e.Player)] = blindness{i, until}
+			}
+		}
+	})
+
+	parser.RegisterEventHandler(func(e events.Kill) {
+		b, ok := blinded[c.trackOf(e.Victim)]
+		if !inPlay() || !ok || e.Killer == nil || parser.GameState().IngameTick() > b.until {
+			return
+		}
+		if g := &c.data.grenades[b.grenade]; int(e.Killer.Team) == g.team && int(e.Victim.Team) != g.team {
+			g.blindKills++
 		}
 	})
 
@@ -231,6 +249,7 @@ var grenadeColumns = slices.Concat(
 		{"team_damage", func(g grenadeRow) string { return strconv.Itoa(g.teamDamage) }},
 		{"enemy_kills", func(g grenadeRow) string { return strconv.Itoa(g.enemyKills) }},
 		{"team_kills", func(g grenadeRow) string { return strconv.Itoa(g.teamKills) }},
+		{"blind_kills", func(g grenadeRow) string { return strconv.Itoa(g.blindKills) }},
 	},
 )
 

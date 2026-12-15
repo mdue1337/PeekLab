@@ -5,6 +5,9 @@
   python -I tools/death_check.py score ../reports/faceit.json [--check contact|state]
 
 --check contact (default): does "contact" match whether the victim could see their killer?
+--check utility: in the player's newest game with a flash, are every flash's enemies and teammates flashed (1 s or
+more) and kills on an enemy still blind from it right, and the grenades the player held at each death? Plays each
+flash from the thrower's view and each death from the victim's.
 --check state: are the victim's state columns right (teammates and enemies alive, nearest teammate, item in hand,
 reloading)? The sheet shows the table's values; write y or n in its ok column. Picks reloading deaths, deaths not
 holding a gun and deaths as the last one alive first, a quarter of the count each, then any other.
@@ -27,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import shot_report  # noqa: E402
 import watch_list  # noqa: E402
 
-FOLDERS = {"contact": "death-check", "state": "death-state"}
+FOLDERS = {"contact": "death-check", "state": "death-state", "utility": "utility-check"}
 
 
 def pick(deaths, steamids, count, seed=1):
@@ -89,12 +92,70 @@ def load_table(manifest, table):
     return rows
 
 
+def utility_rows(grenades, deaths, players, steamids):
+    """The player's newest demo with a flash: its flashes and the player's deaths in play, by tick, as sheet rows
+    with the player's slot."""
+    flashes = [g for g in grenades if g["thrower_steamid"] in steamids and g["kind"] == "flash"
+               and g["after_round_end"] == "0"]
+    if not flashes:
+        return None, []
+    demo = max(g["demo"] for g in flashes)
+    slot = next(p["slot"] for p in players if p["demo"] == demo and p["steamid"] in steamids)
+    rows = [{"what": "flash", "demo": demo, "round": g["round"], "tick": g["tick"], "place": g["throw_place"],
+             "enemies_flashed": g["enemies_flashed"], "teammates_flashed": g["teammates_flashed"],
+             "blind_kills": g["blind_kills"], "slot": slot}
+            for g in flashes if g["demo"] == demo]
+    rows += [{"what": "death", "demo": demo, "round": d["round"], "tick": d["tick"], "place": d["victim_place"],
+              "grenades_held": d["victim_unused_grenades"], "grenade_value": d["victim_unused_grenade_value"],
+              "slot": slot}
+             for d in deaths if d["demo"] == demo and d["victim_steamid"] in steamids and d["after_round_end"] == "0"]
+    return demo, sorted(rows, key=lambda r: int(r["tick"]))
+
+
+def make_utility(manifest, steamids, player, metas):
+    demo, rows = utility_rows(load_table(manifest, "utility"), load_table(manifest, "deaths"),
+                              load_table(manifest, "players"), steamids)
+    if not rows:
+        print("No flashes to check.")
+        return 1
+    starts = {r["round"]: int(r["start_tick"]) for r in load_table(manifest, "rounds") if r["demo"] == demo}
+    rows = [r for r in rows if int(r["tick"]) >= starts.get(r["round"], 0)]
+    source = next(d for g in manifest["groups"] for d in g["demos"] if d.stem == demo)
+    rate = next(m["tick_rate"] for m in metas if Path(m["demo"]).stem == demo)
+    folder = manifest["out"] / "watch" / FOLDERS["utility"]
+    folder.mkdir(parents=True, exist_ok=True)
+    watch_list.link_demo(source, folder / source.name)
+    clips = [{"start": int(r["tick"]), "end": int(r["tick"]), "shot": int(r["tick"]), "slot": int(r["slot"])}
+             for r in rows]
+    actions = watch_list.build_actions(clips, rate, before=1.0, after=4.0, slowmo=0.5, pause=True)
+    (folder / (source.name + ".json")).write_text(
+        json.dumps([{"actions": actions}], indent=2) + "\n", encoding="utf-8", newline="\n")
+    shot_report.write_rows(folder / "sheet.csv", [{"n": i + 1, **{k: v for k, v in r.items() if k != "slot"},
+                                                   "ok": "", "note": ""} for i, r in enumerate(rows)],
+                           ["n", "what", "demo", "round", "tick", "place", "enemies_flashed", "teammates_flashed",
+                            "blind_kills", "grenades_held", "grenade_value", "ok", "note"])
+    (folder / "README.txt").write_text(
+        f"Utility check: {player}'s flashes and deaths in {demo}, in sheet.csv's order.\n\n"
+        "Drag the .dem from this folder onto hud-launcher.exe. It jumps to 1 s before each flash is thrown or each\n"
+        "death, from the player's view, plays it at 0.5x and pauses 4 s after. Resume with the demo controls\n"
+        "(Shift+F2).\n\n"
+        "Flash rows: enemies and teammates blinded 1 s or more (the white screen and the kill feed's blind icon),\n"
+        "and kills by the player's team on an enemy still blind from it. Death rows: the grenades the player held\n"
+        "(the inventory before the death). Write y in ok if the row is right, n and what is wrong in note if not.\n"
+        "Then run:\n  python -I tools/death_check.py score <manifest> --check utility\n",
+        encoding="utf-8", newline="\n")
+    print(f"{len(rows)} flashes and deaths in {demo} -> {folder}")
+    return 0
+
+
 def make(manifest, player, count, check):
     named = {p["label"].lower(): p["steamids"] for p in manifest["players"]}
     steamids = set(named.get(player.lower(), [player]))
     shot_report.build_tool()
     shot_report.ensure_tables(manifest["groups"], manifest["out"], 3, False)
     _, _, metas = shot_report.load_tables(manifest["groups"], manifest["out"])
+    if check == "utility":
+        return make_utility(manifest, steamids, player, metas)
     deaths = load_table(manifest, "deaths")
     if check == "state":
         starts = {(r["demo"], r["round"]): int(r["start_tick"]) for r in load_table(manifest, "rounds")}
@@ -173,7 +234,7 @@ def main(argv=None):
         return make(manifest, args.player, args.count, args.check)
 
     folder = manifest["out"] / "watch" / FOLDERS[args.check]
-    if args.check == "state":
+    if args.check in ("state", "utility"):
         checked, ok = score_state(shot_report.read_csv(folder / "sheet.csv"))
         if not checked:
             print("No y/n answers in sheet.csv yet.")

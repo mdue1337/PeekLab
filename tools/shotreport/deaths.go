@@ -235,6 +235,8 @@ var deathColumns = slices.Concat(
 		{"nearest_teammate_units", func(d deathRow) string { return when(d.nearestTeammate >= 0, num(d.nearestTeammate, 0)) }},
 		{"victim_item", func(d deathRow) string { return d.lastAlive.item }},
 		{"victim_item_class", func(d deathRow) string { return d.lastAlive.class }},
+		{"assister_steamid", func(d deathRow) string { return deathSteamID(d.r, d.assister-1) }},
+		{"assisted_flash", func(d deathRow) string { return flag01(d.assistedFlash) }},
 		{"victim_reloading", func(d deathRow) string { return when(d.lastAlive.tick > 0, flag01(d.lastAlive.reloading)) }},
 	},
 )

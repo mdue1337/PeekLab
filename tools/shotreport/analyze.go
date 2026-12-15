@@ -275,6 +275,8 @@ type death struct {
 	victimPos, killerPos   [3]float64
 	unusedGrenades         int // the victim's grenades at death, and their price
 	unusedValue            int
+	assister               int // track index + 1; 0: none (and CS:GO)
+	assistedFlash          bool
 	lastAlive              aliveState // CS2: the victim's last tick alive; tick 0 when unknown
 }
 

@@ -49,7 +49,8 @@ class LoadGame(unittest.TestCase):
                 {**death, "round": "1", "tick": "100"},  # the knife round's
                 {**death, "round": "1", "tick": "600"},
             ])
-            shot_report.write_rows(folder / "g.shots.csv", [], ["steamid"])
+            for table in ("shots", "utility", "damage", "duels"):
+                shot_report.write_rows(folder / f"g.{table}.csv", [], ["steamid"])
             g = progress_report.load_game(folder, "g", {ME})
             self.assertEqual([d["tick"] for d in g.deaths], ["600"])
             self.assertEqual(g.rounds["1"], {"round": "1", "side": "T", "won": True, "buy": "equal"})

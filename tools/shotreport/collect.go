@@ -33,6 +33,7 @@ type demoData struct {
 	grenades   []grenade
 	roundEnds  map[int]int
 	roundRows  []roundRow
+	damages    []damage
 	rounds     int
 	warnings   map[string]int
 	diag       collectDiagnostics
@@ -408,6 +409,7 @@ func collect(path string) (data *demoData, err error) {
 			}
 			d.lastAlive, d.unusedGrenades, d.unusedValue = last, last.grenades, last.cost
 		}
+		d.assister, d.assistedFlash = c.trackOf(e.Assister)+1, e.AssistedFlash
 		if e.Killer != nil {
 			d.killerTeam, d.killerPlace, d.killerPos = int(e.Killer.Team), e.Killer.LastPlaceName(), vec(e.Killer.Position())
 		}
@@ -415,6 +417,7 @@ func collect(path string) (data *demoData, err error) {
 	})
 
 	c.registerUtility(parser)
+	c.registerDamage(parser)
 
 	parser.RegisterEventHandler(func(events.FrameDone) {
 		state := parser.GameState()

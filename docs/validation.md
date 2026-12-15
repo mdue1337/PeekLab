@@ -1370,3 +1370,27 @@ wins as context, the mix of both blocks, and splits by buy.
   Not checked against the demo; the team won 57% of its rounds, which fits a richer side.
 - **Left for later:** ADR and KAST (the tables hold no assists and no knife damage), a watch list of the practise-next
   moments, and the trend over more than two blocks (the page shows every full block, the verdict only the last two).
+
+### 78. Utility, damage and assists, and the stats from them
+
+15 Dec 2026, step 4 of [progress-report-plan.md](progress-report-plan.md), format 13, on the 20 FACEIT demos of
+finding 75. The user asked for as many stats as possible: the progress report gains criteria 7 and 8 and a context
+section without verdicts.
+
+- **Blind kills:** `utility.csv`'s `blind_kills` counts kills by the thrower's team on an enemy still blind from the
+  flash. 124 on 1,526 flashes in play (knife round left out). The game's own flash assists (`assisted_flash`, new in
+  `deaths.csv` with `assister_steamid`) number 64; a flash assist needs a teammate's flash and the assister not the
+  killer, so it should be fewer, and is.
+- **Damage table:** `damage.csv` holds every `player_hurt` in play. HE and fire damage to enemies in it: 22,670;
+  `utility.csv`'s `enemy_damage` summed: 22,664 (6 points went to no grenade, as `grenade_checks` reports). Every
+  death but 25 (bomb, fall, world) has a hurt row that left 0 health. Health taken per victim and round: over 100 in 1
+  of 4,114 (an overtime round, 168) once the knife round is left out; 165 with it.
+- **ADR:** 83.8 over the player's 469 rounds.
+- **The report on two blocks of 10** (older, newer): unused utility $411 and $404 per death (main, same: −$8, −110 to
+  +99); enemies flashed per flash 0.74 and 0.66; teammates flashed per flash 0.28 and 0.31; blind kills per flash 0.08
+  and 0.06; damage per HE 6.0 and 7.7; per molotov or incendiary 3.0 and 3.0; flashes thrown per round 0.51 and 0.30
+  (the one interval of a no-verdict row that leaves zero); ADR 83 and 84; KAST 75% and 72%; K/D 1.30 and 1.07; clutches
+  won 3 of 35 and 5 of 34.
+- **Tests:** `test_progress_report.py` (load with the new tables), `utility_rows` in `test_death_check.py`.
+- **Hand check (pending):** `tools/death_check.py make ../reports/faceit.json --player Me --check utility` lists the
+  player's 9 flashes and 10 deaths of their newest game with a flash (Overpass, 15 Dec 2026).

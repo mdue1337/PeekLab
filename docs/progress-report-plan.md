@@ -40,8 +40,10 @@ false changes per report. Numbers marked *start* are first guesses to tune.
 be clear and the enemy on the player's screen. Short gaps in the line are bridged (250 ms, *start*).
 
 Also shown, without a verdict: deaths by place name (counts only), trades given, HE and fire damage per grenade,
-grenades thrown by kind. ADR, KAST and round wins are context. K/D and headshot share are left out: they show that
-something changed, not what to practise. `on_target_ms` stays in the shot report but is not crosshair placement here:
+grenades thrown by kind. ADR, KAST and round wins are context. The user asked for as many stats as possible (15 Dec
+2026), so the context also has K/D, kills and deaths per round, headshot kills, assists, flash assists, rounds with 2+
+kills, clutches won, duels won, own deaths traded and enemy blind time per flash: none gets a verdict, since they
+show that something changed, not what to practise. `on_target_ms` stays in the shot report but is not crosshair placement here:
 it also counts time with the enemy behind a wall.
 
 Not "share of deaths untraded": a missed trade can be the teammate's mistake, the distance is the player's choice.
@@ -102,6 +104,30 @@ It also splits deaths: *caught off guard* (the killer never visible on the playe
 and *lost fight* (all other deaths to an enemy). The `contact` columns of `deaths.csv` stay but the report stops using
 them.
 
+## Next
+
+Status 15 Dec 2026: steps 1 to 4 built (findings 75 to 78), format 13. Tables in `../reports/faceit`.
+
+To check (by hand in the HUD, then score):
+
+1. Step 2: 20 deaths in `../reports/faceit/watch/death-state/`. Fill `sheet.csv`'s ok column, then
+   `python -I tools/death_check.py score ../reports/faceit.json --check state`.
+2. Step 4: 9 flashes and 10 deaths of the 15 Dec Overpass game in `../reports/faceit/watch/utility-check/`, then
+   `python -I tools/death_check.py score ../reports/faceit.json --check utility`.
+3. Put both scores in findings 76 and 78.
+4. Look at the report (`python -I tools/progress_report.py ../reports/faceit.json --player Me --block 10`): is the
+   600-unit trade range right (58 to 61% of deaths are out of it), and does the buy mix (ahead 37%, behind 21%) look
+   right?
+
+To develop:
+
+1. Step 5, line of sight: find awpy's mesh format, licence and how to match a mesh to the demo's game version; show
+   the user before building. Then the two checks in step 5.
+2. Step 6 after step 5: criteria 2, 9 and 10 and the off-guard split.
+3. Practise next's watch list: the page lists the moments but writes no file for the HUD.
+4. Step 7: `tools/progress.ps1`, one command from fetching to the report.
+5. 10 more FACEIT demos: 30 games give two blocks of 15, the default.
+
 ## Steps
 
 Each step needs Go or Python tests and a numbered finding with its numbers in `validation.md`. Stop after each step.
@@ -115,10 +141,10 @@ Each step needs Go or Python tests and a numbered finding with its numbers in `v
    deaths match the demo by hand.
 3. **`tools/progress_report.py`** (stdlib only) with criteria 1, 3, 4, 5 and the item part of 6: reads tables for one
    Steam ID, sorts games by demo date, makes blocks, compares, writes `<out>/progress/<date>.html` and `.csv`.
-   Built (finding 77); bootstrap tested in `tools/test_progress_report.py`. Not yet: ADR and KAST (no assists in the
-   tables), the practise-next watch list.
-4. **`<demo>.utility.csv`**: criteria 7 and 8. Built (format 10) except kills on an enemy still blind from the flash.
-   Done when the flashes and unused grenades of one full game match the demo by hand.
+   Built (finding 77); bootstrap tested in `tools/test_progress_report.py`. Not yet: the practise-next watch list.
+4. **`<demo>.utility.csv`**: criteria 7 and 8. Built (format 13, finding 78) with kills on an enemy still blind from
+   the flash, plus `<demo>.damage.csv` and the deaths' assists for ADR and KAST. Hand check pending
+   (`death_check.py --check utility`): done when the flashes and unused grenades of one full game match the demo.
 5. **Line of sight, test first.** Mesh format, licence, and how to match the mesh version to the demo; show the user
    before building more. Then: gun kills with `PenetratedObjects` 0 and `ThroughSmoke` false should almost all have a
    clear line (report the share), and 50 deaths checked by hand in the HUD (`tools/death_check.py`; report the match
