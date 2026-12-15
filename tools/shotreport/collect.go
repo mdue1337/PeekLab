@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 
+	"github.com/golang/geo/r3"
 	demoinfocs "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs"
 	common "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/common"
 	events "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/events"
@@ -270,6 +271,10 @@ func isGunEquipment(e *common.Equipment) bool {
 	}
 }
 
+func vec(v r3.Vector) [3]float64 {
+	return [3]float64{v.X, v.Y, v.Z}
+}
+
 func clipOf(player *common.Player) (int, bool) {
 	weapon := player.ActiveWeapon()
 	if weapon == nil || weapon.Entity == nil {
@@ -374,10 +379,16 @@ func collect(path string) (data *demoData, err error) {
 		if e.Weapon != nil {
 			weapon = e.Weapon.Type.String()
 		}
-		data.deaths = append(data.deaths, death{
-			tick: parser.GameState().IngameTick(), round: c.round, killer: c.trackOf(e.Killer), victim: victim,
-			weapon: weapon, headshot: e.IsHeadshot,
-		})
+		tick := parser.GameState().IngameTick()
+		d := death{
+			tick: tick, round: c.round, roundTicks: tick - c.roundStartTick, killer: c.trackOf(e.Killer), victim: victim,
+			weapon: weapon, headshot: e.IsHeadshot, victimTeam: int(e.Victim.Team), victimPlace: e.Victim.LastPlaceName(),
+			victimPos: vec(e.Victim.Position()), afterRoundEnd: c.afterRoundEnd,
+		}
+		if e.Killer != nil {
+			d.killerTeam, d.killerPlace, d.killerPos = int(e.Killer.Team), e.Killer.LastPlaceName(), vec(e.Killer.Position())
+		}
+		data.deaths = append(data.deaths, d)
 	})
 
 	parser.RegisterEventHandler(func(events.FrameDone) {

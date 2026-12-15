@@ -36,8 +36,9 @@ report.
 
 ## Contact instead of line of sight
 
-Demos carry no map geometry, so "the enemy was visible" stands in as contact: in the 1 s before a death, either player
-shot at the other (shot target, `shot-report.md`) or had the other within 2° of the crosshair (as `on_target_ms`).
+Demos carry no map geometry, so "the enemy was visible" stands in as contact: in the 1 s before a death, the victim
+shot at the killer (shot target, `shot-report.md`), hurt them, or had them within 2° of the crosshair (as
+`on_target_ms`). Only the victim's side counts: the killer's side is the kill itself.
 
 - Death with contact: a lost fight. Counts toward aim and movement.
 - Death without contact: caught off guard (flank, unchecked angle, crossfire). Counts toward position.
@@ -64,7 +65,7 @@ The page lists:
 
 1. **Baseline run, no code.** Download 20 FACEIT demos by hand, run `tools/shot_report.py` with your Steam ID. Check the
    movement numbers make sense on your games.
-2. **Deaths table** in `tools/shotreport`: `<demo>.deaths.csv` (tick, round, victim, killer, weapon, place, victim and
+2. **Deaths table** (built, hand check pending) in `tools/shotreport`: `<demo>.deaths.csv` (tick, round, victim, killer, weapon, place, victim and
    killer positions, traded, opening) and a rounds table (winner, side, economy). Go test, finding in `validation.md`.
 3. **Utility table**: `<demo>.utility.csv` from grenade events (thrown, detonate, `player_blind`, `player_hurt` by
    grenade, team of each blinded player), plus utility in the inventory at death. Go test, finding.

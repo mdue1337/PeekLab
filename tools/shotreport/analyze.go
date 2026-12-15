@@ -265,6 +265,14 @@ type death struct {
 	victim   int
 	weapon   string
 	headshot bool
+
+	// The deaths table only (deaths.go). Empty in CS:GO demos.
+	roundTicks             int
+	afterRoundEnd          bool
+	victimTeam, killerTeam int
+	victimPlace            string
+	killerPlace            string
+	victimPos, killerPos   [3]float64
 }
 
 type shot struct {

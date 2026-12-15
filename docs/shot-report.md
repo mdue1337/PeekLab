@@ -128,6 +128,7 @@ Per demo, in `<out>/tables/<group>/` (the group's label in lower case, other cha
 | `<demo>.shots.csv` | every gun shot |
 | `<demo>.duels.csv` | every duel |
 | `<demo>.players.csv` | every player |
+| `<demo>.deaths.csv` | every death |
 | `<demo>.meta.json` | the demo and its checks |
 
 `shots.csv`, in column order:
@@ -157,6 +158,20 @@ Per demo, in `<out>/tables/<group>/` (the group's label in lower case, other cha
 | End | `winner` (`a`, `b` or empty), `ended` (`kill`, `other_death`, `round_end`, `timeout`), `kill_weapon`, `kill_headshot`, `distance_m` |
 
 `players.csv`: `demo`, `steamid`, `name`, `last_team`, `slot`, `ticks_alive`, `kills`, `deaths`, `shots`, `shots_hit`.
+
+`deaths.csv` (CS2 demos; [`deaths.go`](../tools/shotreport/deaths.go)), every death in the match, the killer's
+columns empty for the world:
+
+| Group | Columns |
+| --- | --- |
+| Death | `demo`, `map`, `round`, `tick`, `round_time_s`, `after_round_end` |
+| Each side, `victim_` then `killer_` | `steamid`, `name`, `team`, `place` (the map's place name, `m_szLastPlaceName`), `x`, `y`, `z` |
+| Kill | `distance_m`, `weapon`, `headshot`, `enemy_kill` (not a suicide, the world or a teammate) |
+| Trade | `opening` (the round's first death), `traded` (a teammate of the victim killed the killer within 5 s; not by the victim's own grenade), `traded_by_steamid`, `trade_ms` |
+| Contact | in the 1 s before the death, the victim's side only: `victim_shots_at_killer` (shot target), `victim_damage_to_killer`, `victim_min_angle_deg` (crosshair to the killer, smallest), `contact` (any shot or damage, or the killer within the on-target tolerance) |
+
+Contact stands in for line of sight. Not checked by hand yet: a wallbang or a spray into smoke counts as contact, an
+enemy seen but never aimed at does not.
 
 `meta.json`:
 
