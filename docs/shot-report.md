@@ -165,13 +165,15 @@ columns empty for the world:
 | Group | Columns |
 | --- | --- |
 | Death | `demo`, `map`, `round`, `tick`, `round_time_s`, `after_round_end` |
-| Each side, `victim_` then `killer_` | `steamid`, `name`, `team`, `place` (the map's place name, `m_szLastPlaceName`), `x`, `y`, `z` |
+| Each side, `victim_` then `killer_` | `steamid`, `name`, `slot`, `team`, `place` (the map's place name, `m_szLastPlaceName`), `x`, `y`, `z` |
 | Kill | `distance_m`, `weapon`, `headshot`, `enemy_kill` (not a suicide, the world or a teammate) |
 | Trade | `opening` (the round's first death), `traded` (a teammate of the victim killed the killer within 5 s; not by the victim's own grenade), `traded_by_steamid`, `trade_ms` |
 | Contact | in the 1 s before the death, the victim's side only: `victim_shots_at_killer` (shot target), `victim_damage_to_killer`, `victim_min_angle_deg` (crosshair to the killer, smallest), `contact` (any shot or damage, or the killer within the on-target tolerance) |
 
 Contact stands in for line of sight. Not checked by hand yet: a wallbang or a spray into smoke counts as contact, an
-enemy seen but never aimed at does not.
+enemy seen but never aimed at does not. [`tools/death_check.py`](../tools/death_check.py) makes the check: `make
+<manifest> --player NAME` writes a watch list of 50 deaths (half each way) and a sheet to fill in (could the victim see
+the killer?), `score <manifest>` gives the match rate.
 
 `meta.json`:
 

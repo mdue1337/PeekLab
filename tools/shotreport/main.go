@@ -15,7 +15,7 @@ import (
 )
 
 // Bump with any column or rule change (docs/shot-report.md): tools/shot_report.py rebuilds older tables.
-const formatVersion = 8
+const formatVersion = 9
 
 func main() {
 	outDir := flag.String("out", "", "folder for the tables")

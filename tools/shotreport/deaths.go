@@ -122,6 +122,13 @@ func deathName(r *result, index int) string {
 	return ""
 }
 
+func deathSlot(r *result, index int) string {
+	if t := deathPlayer(r, index); t != nil {
+		return strconv.Itoa(t.slot)
+	}
+	return ""
+}
+
 func posColumns(prefix string, pos func(deathRow) ([3]float64, bool)) []column[deathRow] {
 	columns := make([]column[deathRow], 3)
 	for k, axis := range []string{"x", "y", "z"} {
@@ -143,6 +150,7 @@ var deathColumns = slices.Concat(
 		{"after_round_end", func(d deathRow) string { return flag01(d.afterRoundEnd) }},
 		{"victim_steamid", func(d deathRow) string { return deathSteamID(d.r, d.victim) }},
 		{"victim_name", func(d deathRow) string { return deathName(d.r, d.victim) }},
+		{"victim_slot", func(d deathRow) string { return deathSlot(d.r, d.victim) }},
 		{"victim_team", func(d deathRow) string { return teamName(d.victimTeam) }},
 		{"victim_place", func(d deathRow) string { return d.victimPlace }},
 	},
@@ -150,6 +158,7 @@ var deathColumns = slices.Concat(
 	[]column[deathRow]{
 		{"killer_steamid", func(d deathRow) string { return deathSteamID(d.r, d.killer) }},
 		{"killer_name", func(d deathRow) string { return deathName(d.r, d.killer) }},
+		{"killer_slot", func(d deathRow) string { return deathSlot(d.r, d.killer) }},
 		{"killer_team", func(d deathRow) string { return when(d.killer >= 0, teamName(d.killerTeam)) }},
 		{"killer_place", func(d deathRow) string { return d.killerPlace }},
 	},
