@@ -273,6 +273,8 @@ type death struct {
 	victimPlace            string
 	killerPlace            string
 	victimPos, killerPos   [3]float64
+	unusedGrenades         int // the victim's grenades at death, and their price
+	unusedValue            int
 }
 
 type shot struct {

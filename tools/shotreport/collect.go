@@ -30,6 +30,7 @@ type demoData struct {
 	shots      []*shot
 	hurts      []hurt
 	deaths     []death
+	grenades   []grenade
 	roundEnds  map[int]int
 	rounds     int
 	warnings   map[string]int
@@ -65,6 +66,9 @@ type collectDiagnostics struct {
 	fireBulletsOnly        int
 	fireBulletsOnlyDied    int
 	shotsFrozenWeapon      int // CS:GO: fired with a gun the demo leaves without an owner
+
+	grenadeDamage          int // HE and fire damage in play
+	grenadeDamageUnmatched int // of it, not put down to a grenade of the attacker that went off
 }
 
 type pendingShot struct {
@@ -385,11 +389,14 @@ func collect(path string) (data *demoData, err error) {
 			weapon: weapon, headshot: e.IsHeadshot, victimTeam: int(e.Victim.Team), victimPlace: e.Victim.LastPlaceName(),
 			victimPos: vec(e.Victim.Position()), afterRoundEnd: c.afterRoundEnd,
 		}
+		d.unusedGrenades, d.unusedValue = unusedUtility(e.Victim)
 		if e.Killer != nil {
 			d.killerTeam, d.killerPlace, d.killerPos = int(e.Killer.Team), e.Killer.LastPlaceName(), vec(e.Killer.Position())
 		}
 		data.deaths = append(data.deaths, d)
 	})
+
+	c.registerUtility(parser)
 
 	parser.RegisterEventHandler(func(events.FrameDone) {
 		state := parser.GameState()

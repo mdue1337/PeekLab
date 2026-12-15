@@ -67,7 +67,7 @@ The page lists:
    movement numbers make sense on your games.
 2. **Deaths table** (built, hand check pending) in `tools/shotreport`: `<demo>.deaths.csv` (tick, round, victim, killer, weapon, place, victim and
    killer positions, traded, opening) and a rounds table (winner, side, economy). Go test, finding in `validation.md`.
-3. **Utility table**: `<demo>.utility.csv` from grenade events (thrown, detonate, `player_blind`, `player_hurt` by
+3. **Utility table** (built): `<demo>.utility.csv` from grenade events (thrown, detonate, `player_blind`, `player_hurt` by
    grenade, team of each blinded player), plus utility in the inventory at death. Go test, finding.
 4. **`tools/progress_report.py`** (stdlib only): reads tables for one Steam ID, sorts games by demo date, makes blocks,
    compares, writes `progress/<date>.html` and `progress/<date>.csv`. Test with fixed tables

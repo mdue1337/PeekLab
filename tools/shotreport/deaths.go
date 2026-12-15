@@ -129,10 +129,10 @@ func deathSlot(r *result, index int) string {
 	return ""
 }
 
-func posColumns(prefix string, pos func(deathRow) ([3]float64, bool)) []column[deathRow] {
-	columns := make([]column[deathRow], 3)
+func posColumns[T any](prefix string, pos func(T) ([3]float64, bool)) []column[T] {
+	columns := make([]column[T], 3)
 	for k, axis := range []string{"x", "y", "z"} {
-		columns[k] = column[deathRow]{prefix + axis, func(d deathRow) string {
+		columns[k] = column[T]{prefix + axis, func(d T) string {
 			p, ok := pos(d)
 			return when(ok, num(p[k], 0))
 		}}
@@ -182,6 +182,8 @@ var deathColumns = slices.Concat(
 		{"victim_shots_at_killer", func(d deathRow) string { return when(d.enemyKill(), strconv.Itoa(d.shotsAtKiller)) }},
 		{"victim_damage_to_killer", func(d deathRow) string { return when(d.enemyKill(), strconv.Itoa(d.damageKiller)) }},
 		{"victim_min_angle_deg", func(d deathRow) string { return when(d.minAngle >= 0, num(d.minAngle, 1)) }},
+		{"victim_unused_grenades", func(d deathRow) string { return strconv.Itoa(d.unusedGrenades) }},
+		{"victim_unused_grenade_value", func(d deathRow) string { return strconv.Itoa(d.unusedValue) }},
 	},
 )
 
