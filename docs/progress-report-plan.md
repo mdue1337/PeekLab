@@ -1,4 +1,4 @@
-# Progress report: plan
+# PeekLab progress report: plan
 
 Goal: every 10 to 20 FACEIT games, one page that says what got better and what got worse, for one player, in four
 areas: position, movement, utility, aim. It measures what the player controls and can practise.

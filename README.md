@@ -1,4 +1,19 @@
-# cs-demo-ui
+# PeekLab
+
+Progress reports and training plans for CS2, from your own FACEIT demos: every 10 to 20 games, what got better,
+what got worse and what to practise, in movement, position, utility and aim. Work in progress:
+[the plan](docs/progress-report-plan.md).
+
+- **Get your demos:** `py -3.14 -I tools\faceit_fetch.py --nickname NAME --open` fetches your recent FACEIT demos,
+  one click on Watch demo per match. Setup (FACEIT API key in `.env`): [FACEIT demos](docs/faceit-demos.md).
+- **Analyse them:** the [shot report](docs/shot-report.md) over those demos; then `tools\progress_report.py` for the progress report.
+
+These tools connect to FACEIT; the cs-demo-ui download below doesn't.
+
+PeekLab is a fork of [cs-demo-ui](https://github.com/kauffinger/cs-demo-ui) by Konstantin Auffinger: the HUD,
+the launcher and the rest of this page are his, under their own name.
+
+## cs-demo-ui
 
 See whether your shots were accurate. cs-demo-ui adds a panel to CS2 demos that shows, for the player you're watching, how fast they're moving, whether they were slow enough to shoot accurately, and how well each shot was timed against their counter-strafe.
 
@@ -8,24 +23,13 @@ Free and open source, for Windows. Plays CS2 demos, and old CS:GO demos too. On 
 
 **[Download the latest version](https://github.com/kauffinger/cs-demo-ui/releases/latest)** · **[Full guide with screenshots](docs/how-to-use.md)**
 
-## This fork: track your own progress
-
-This fork adds tools to review your own FACEIT games in batches: what got better and what got worse every 10 to 20
-games, in movement, position, utility and aim. Work in progress: [the plan](docs/progress-report-plan.md).
-
-- **Get your demos:** `py -3.14 -I tools\faceit_fetch.py --nickname NAME --open` fetches your recent FACEIT demos,
-  one click on Watch demo per match. Setup (FACEIT API key in `.env`): [FACEIT demos](docs/faceit-demos.md).
-- **Analyse them:** the [shot report](docs/shot-report.md) over those demos; the progress report is next.
-
-These tools connect to FACEIT; the cs-demo-ui download below doesn't.
-
-## What you need
+### What you need
 
 - A Windows PC with CS2 installed through Steam.
 - Steam running and signed in.
 - A demo: a `.dem` file from your CS2 match history, FACEIT, HLTV or anywhere else. If it came packed (`.zip`, `.rar`, `.gz`…), unpack it first.
 
-## Watch a demo
+### Watch a demo
 
 1. Download [`cs-demo-ui-windows-x64.zip`](https://github.com/kauffinger/cs-demo-ui/releases/latest/download/cs-demo-ui-windows-x64.zip), the latest release. Older ones: [releases page](https://github.com/kauffinger/cs-demo-ui/releases).
 2. Right-click the zip, choose **Extract All**, and pick a folder, e.g. `C:\cs-demo-ui`. Keep the files together in that folder.
@@ -40,7 +44,7 @@ The first time, Windows may say it "protected your PC", because the files aren't
 
 The camera starts on you if you played in the demo. Use CS2's own demo controls to pause, change speed and switch players.
 
-## Read the panel
+### Read the panel
 
 The large word says what the player can do right now:
 
@@ -59,7 +63,7 @@ Click **INFO** under the graph to see how the last shot was timed: "stopped 31 m
 
 The [guide](docs/how-to-use.md#read-the-panel) explains every part.
 
-## More you can do
+### More you can do
 
 Move the mouse cursor over the panel (e.g. with CS2's demo controls open) to see its buttons.
 
@@ -70,11 +74,11 @@ Move the mouse cursor over the panel (e.g. with CS2's demo controls open) to see
 
 How to use each of these: [the guide](docs/how-to-use.md).
 
-## CS:GO demos
+### CS:GO demos
 
 Install **Counter-Strike: Global Offensive** (the legacy version) from your Steam library, then open the CS:GO demo in `cs-demo-ui.exe` as above. Some features are CS2 only for now: [CS:GO demos](docs/how-to-use.md#csgo-demos).
 
-## If something goes wrong
+### If something goes wrong
 
 The window says what's wrong:
 
@@ -92,20 +96,20 @@ The window says what's wrong:
 
 More answers: [If something goes wrong](docs/how-to-use.md#if-something-goes-wrong). Still stuck? [Open an issue](https://github.com/kauffinger/cs-demo-ui/issues).
 
-## Is it safe?
+### Is it safe?
 
 - cs-demo-ui never asks you to turn off antivirus, add exclusions, run as administrator, open password-protected archives, or sign in to Steam. Something that does isn't this tool. Download it only from the [releases page](https://github.com/kauffinger/cs-demo-ui/releases).
 - None of its files connect to the internet.
 - The panel is in CS2 only while you watch: the launcher adds it when the demo starts and removes it when CS2 closes. [What it leaves on your PC](launcher/README.md#what-it-leaves).
 
-## How accurate is it?
+### How accurate is it?
 
 The panel's numbers are checked tick by tick against a separate demo parser, on demos from HLTV, matchmaking and FACEIT. What each value means: [measurement spec](docs/measurement-spec.md). How it's checked, with the results: [validation](docs/validation.md).
 
-## For developers
+### For developers
 
 Building, tools and releases: [docs/development.md](docs/development.md).
 
-## Credits and licence
+### Credits and licence
 
 MIT ([LICENSE](LICENSE)). Built on the CS2 plugin of [CS Demo Manager](https://github.com/akiver/cs-demo-manager) by AkiVer (MIT, [plugin/LICENSE](plugin/LICENSE)). Font: Saira Semi Condensed, SIL Open Font License. Everything else inside the download: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). cs-demo-ui isn't made or endorsed by Valve.

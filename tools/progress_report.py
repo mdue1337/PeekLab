@@ -353,7 +353,7 @@ def analyse(games, ids, block, seed=1):
 def page(player, blocks, rows, block, ids):
     e = html.escape
     out = [f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Progress: {e(player)}</title>
+<html lang="en"><head><meta charset="utf-8"><title>PeekLab: {e(player)}</title>
 <style>
 body {{ background: #101214; color: #d8dadc; font: 14px/1.5 system-ui, sans-serif; margin: 32px auto; max-width: 980px;
   padding: 0 16px; }}
@@ -364,7 +364,7 @@ th, td {{ text-align: left; padding: 4px 10px 4px 0; border-bottom: 1px solid #2
 th {{ color: #8a9096; }} td.n {{ text-align: right; font-variant-numeric: tabular-nums; }}
 .better {{ color: #8fc97a; }} .worse {{ color: #e07a6a; }} .same, .note {{ color: #8a9096; }}
 </style></head><body>
-<h1>Progress: {e(player)}</h1>"""]
+<h1>PeekLab: {e(player)}</h1>"""]
     names = [f"{b[0].name[:10]} to {b[-1].name[:10]}" for b in blocks]
     if len(blocks) < 2:
         out.append(f'<p class="note">{len(blocks[0])} games: a comparison needs two blocks of {block}. '
