@@ -55,6 +55,12 @@ using nlohmann::json;
 using std::string;
 
 #include <cstring>
+#include <filesystem>
+
+// The demo whose files were loaded last, to load a demo's files when it's started from the console.
+static std::mutex loadedDemoPathMutex;
+static string loadedDemoPath;
+static void LoadDemoFiles(const string& demoPath);
 
 typedef bool (*AppSystemConnectFn)(IAppSystem* appSystem, CreateInterfaceFn factory);
 typedef void (*AppSystemShutdownFn)(IAppSystem* appSystem);
@@ -242,6 +248,25 @@ void NewFrameStageNotify(void* thisptr, ClientFrameStage_t stage) {
         HookFindOrCreateNetMessage();
         ResetVoiceActivity();
 
+        // A demo started with playdemo in the console gets its files too. Same demo, as Watch again plays it: kept as
+        // before. A path that doesn't resolve is left alone, not to clear the files the app sent.
+        const char* filePath = engine->GetDemoFilePath();
+        string startedPath = filePath != NULL ? filePath : "";
+        Log("Demo file path: %s", startedPath.c_str());
+        std::error_code error;
+        if (!startedPath.empty() && std::filesystem::is_regular_file(startedPath, error)) {
+            string loaded;
+            {
+                std::lock_guard<std::mutex> lock(loadedDemoPathMutex);
+                loaded = loadedDemoPath;
+            }
+            if (loaded.empty() || !std::filesystem::equivalent(startedPath, loaded, error)) {
+                Log("Loading the files of a demo started from the console");
+                LoadDemoFiles(startedPath);
+                currentTick = -1;
+            }
+        }
+
 #ifndef HUD_MINIMAL
         // Required to unlock commands such as getposcopy. Loading a demo resets it, so it's set at each playback start.
         engine->ExecuteClientCmd(0, "sv_cheats 1", true);
@@ -281,6 +306,10 @@ void NewFrameStageNotify(void* thisptr, ClientFrameStage_t stage) {
 }
 
 static void LoadDemoFiles(const string& demoPath) {
+    {
+        std::lock_guard<std::mutex> lock(loadedDemoPathMutex);
+        loadedDemoPath = demoPath;
+    }
     LoadSequencesFile(demoPath);
     LoadPlaybackTimelineFile(demoPath);
     LoadPlaybackCamerasFile(demoPath);
