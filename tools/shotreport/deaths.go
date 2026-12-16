@@ -238,7 +238,11 @@ var deathColumns = slices.Concat(
 		{"assister_steamid", func(d deathRow) string { return deathSteamID(d.r, d.assister-1) }},
 		{"assisted_flash", func(d deathRow) string { return flag01(d.assistedFlash) }},
 		{"victim_reloading", func(d deathRow) string { return when(d.lastAlive.tick > 0, flag01(d.lastAlive.reloading)) }},
+		{"penetrated", func(d deathRow) string { return when(d.killer >= 0, strconv.Itoa(d.penetrated)) }},
+		{"through_smoke", func(d deathRow) string { return when(d.killer >= 0, flag01(d.throughSmoke)) }},
 	},
+	posColumns("victim_eye_", func(d deathRow) ([3]float64, bool) { return d.victimEye, d.victimEye != [3]float64{} }),
+	posColumns("killer_eye_", func(d deathRow) ([3]float64, bool) { return d.killerEye, d.killerEye != [3]float64{} }),
 )
 
 func writeDeaths(path string, r *result) error {

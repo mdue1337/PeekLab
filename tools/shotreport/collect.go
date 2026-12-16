@@ -400,7 +400,11 @@ func collect(path string) (data *demoData, err error) {
 		d := death{
 			tick: tick, round: c.round, roundTicks: tick - c.roundStartTick, killer: c.trackOf(e.Killer), victim: victim,
 			weapon: weapon, headshot: e.IsHeadshot, victimTeam: int(e.Victim.Team), victimPlace: e.Victim.LastPlaceName(),
-			victimPos: vec(e.Victim.Position()), afterRoundEnd: c.afterRoundEnd,
+			victimPos: vec(e.Victim.Position()), afterRoundEnd: c.afterRoundEnd, penetrated: e.PenetratedObjects,
+			throughSmoke: e.ThroughSmoke,
+		}
+		if eye, ok := e.Victim.PositionEyes(); ok {
+			d.victimEye = vec(eye)
 		}
 		d.unusedGrenades, d.unusedValue = unusedUtility(e.Victim)
 		if last, ok := c.lastAlive[victim]; ok {
@@ -412,6 +416,9 @@ func collect(path string) (data *demoData, err error) {
 		d.assister, d.assistedFlash = c.trackOf(e.Assister)+1, e.AssistedFlash
 		if e.Killer != nil {
 			d.killerTeam, d.killerPlace, d.killerPos = int(e.Killer.Team), e.Killer.LastPlaceName(), vec(e.Killer.Position())
+			if eye, ok := e.Killer.PositionEyes(); ok {
+				d.killerEye = vec(eye)
+			}
 		}
 		data.deaths = append(data.deaths, d)
 	})

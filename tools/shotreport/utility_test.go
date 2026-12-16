@@ -17,6 +17,10 @@ func TestUnusedUtility(t *testing.T) {
 	if count, value := unusedUtility(&common.Player{}); count != 0 || value != 0 {
 		t.Errorf("empty: %d, %d", count, value)
 	}
+	two := []*common.Equipment{{Type: common.EqFlash}, {Type: common.EqHE}}
+	if count, value := countUtility(two, 2); count != 3 || value != 700 {
+		t.Errorf("two flashes on one entity and an HE: %d grenades worth %d", count, value)
+	}
 }
 
 func TestGrenadeKind(t *testing.T) {

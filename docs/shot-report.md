@@ -173,8 +173,9 @@ columns empty for the world:
 | Trade | `opening` (the round's first death, from its newest start), `traded` (a teammate of the victim killed the killer within 5 s; not by the victim's own grenade), `traded_by_steamid`, `trade_ms` |
 | Contact | in the 1 s before the death, the victim's side only: `victim_shots_at_killer` (shot target), `victim_damage_to_killer`, `victim_min_angle_deg` (crosshair to the killer, smallest), `contact` (any shot or damage, or the killer within the on-target tolerance) |
 | Assist | `assister_steamid`, `assisted_flash` (the game's own) |
-| Utility | `victim_unused_grenades` and `victim_unused_grenade_value` (price): grenades the victim still held on their last tick alive (one per inventory item: a second flash may go uncounted) |
+| Utility | `victim_unused_grenades` and `victim_unused_grenade_value` (price): grenades the victim still held on their last tick alive, both flashes of a pair counted (format 15) |
 | State | on the victim's last tick alive: `victim_teammates_alive`, `victim_enemies_alive` (the victim not counted), `nearest_teammate_units` (feet to feet; empty with none alive), `victim_item` and `victim_item_class` (`gun`, `knife`, `grenade`, `c4`, `other`), `victim_reloading` (the weapon's `m_bInReload`) |
+| Sight | at the kill: `penetrated` (objects the bullet went through), `through_smoke`, `victim_eye_x/y/z` and `killer_eye_x/y/z` (for `tools/los_check.py`) |
 
 Contact stands in for line of sight. Not checked by hand yet: a wallbang or a spray into smoke counts as contact, an
 enemy seen but never aimed at does not. [`tools/death_check.py`](../tools/death_check.py) makes the check: `make

@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Hand checks of the deaths table (docs/shot-report.md).
 
-  python -I tools/death_check.py make ../reports/faceit.json --player Me [--count 50] [--check contact|state]
-  python -I tools/death_check.py score ../reports/faceit.json [--check contact|state]
+  python -I tools/death_check.py make ../reports/faceit.json --player Me [--count 50] [--check contact|state|utility]
+  python -I tools/death_check.py score ../reports/faceit.json [--check contact|state|utility|sight]
+  .venv\\Scripts\\python tools/death_check.py make ../reports/faceit.json --player Me --check sight
 
 --check contact (default): does "contact" match whether the victim could see their killer?
 --check utility: in the player's newest game with a flash, are every flash's enemies and teammates flashed (1 s or
 more) and kills on an enemy still blind from it right, and the grenades the player held at each death? Plays each
 flash from the thrower's view and each death from the victim's.
+--check sight: does awpy's line of sight (tools/los_check.py) match the demo? The player's gun deaths, half with
+the line blocked (all of them if fewer), the rest clear. make needs awpy, so the repo's .venv; score doesn't.
 --check state: are the victim's state columns right (teammates and enemies alive, nearest teammate, item in hand,
 reloading)? The sheet shows the table's values; write y or n in its ok column. Picks reloading deaths, deaths not
 holding a gun and deaths as the last one alive first, a quarter of the count each, then any other.
@@ -30,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import shot_report  # noqa: E402
 import watch_list  # noqa: E402
 
-FOLDERS = {"contact": "death-check", "state": "death-state", "utility": "utility-check"}
+FOLDERS = {"contact": "death-check", "sight": "sight-check", "state": "death-state", "utility": "utility-check"}
 
 
 def pick(deaths, steamids, count, seed=1):
@@ -59,19 +62,35 @@ def pick_state(deaths, steamids, count, starts, seed=1):
     return sorted(chosen, key=lambda d: (d["demo"], int(d["tick"])))
 
 
+def pick_sight(deaths, steamids, count, starts, clear, seed=1):
+    """Up to count of the player's gun deaths to enemies in play with a line answer: half blocked (all if fewer),
+    the rest clear. clear: death to True, False or None (no eyes or mesh)."""
+    import los_check
+
+    mine = [d for d in deaths if d["victim_steamid"] in steamids and d["enemy_kill"] == "1"
+            and d["after_round_end"] == "0" and d["victim_slot"] and d["weapon"] not in los_check.NOT_GUNS
+            and int(d["tick"]) >= starts.get((d["demo"], d["round"]), 0)]
+    rng = random.Random(seed)
+    blocked = [d for d in mine if clear(d) is False]
+    chosen = rng.sample(blocked, min(len(blocked), count // 2))
+    open_ = [d for d in mine if clear(d) is True]
+    chosen += rng.sample(open_, min(len(open_), count - len(chosen)))
+    return sorted(chosen, key=lambda d: (d["demo"], int(d["tick"])))
+
+
 def score_state(sheet):
     """(checked, ok) over the rows with a y/n answer."""
     answers = [row["ok"].strip().lower()[:1] for row in sheet]
     return sum(a in ("y", "n") for a in answers), answers.count("y")
 
 
-def score(sheet, key):
-    """(checked, agreed, by rule answer: {contact: (checked, agreed)}) over the rows with a y/n answer."""
-    rule = {(k["demo"], k["tick"]): k["contact"] for k in key}
+def score(sheet, key, field="contact", answer="saw"):
+    """(checked, agreed, by rule answer: {field: (checked, agreed)}) over the rows with a y/n answer."""
+    rule = {(k["demo"], k["tick"]): k[field] for k in key}
     checked = agreed = 0
     by = {"1": [0, 0], "0": [0, 0]}
     for row in sheet:
-        saw = row["saw"].strip().lower()[:1]
+        saw = row[answer].strip().lower()[:1]
         if saw not in ("y", "n"):
             continue
         contact = rule[(row["demo"], row["tick"])]
@@ -157,9 +176,21 @@ def make(manifest, player, count, check):
     if check == "utility":
         return make_utility(manifest, steamids, player, metas)
     deaths = load_table(manifest, "deaths")
+    starts = {(r["demo"], r["round"]): int(r["start_tick"]) for r in load_table(manifest, "rounds")}
+    answers = {}
     if check == "state":
-        starts = {(r["demo"], r["round"]): int(r["start_tick"]) for r in load_table(manifest, "rounds")}
         chosen = pick_state(deaths, steamids, count, starts)
+    elif check == "sight":
+        import los_check
+
+        sight = los_check.Sight()
+
+        def clear(d):
+            if (d["demo"], d["tick"]) not in answers:
+                answers[d["demo"], d["tick"]] = sight.clear(d)
+            return answers[d["demo"], d["tick"]]
+
+        chosen = pick_sight(deaths, steamids, count, starts, clear)
     else:
         chosen = pick(deaths, steamids, count)
     if not chosen:
@@ -202,6 +233,25 @@ def make(manifest, player, count, check):
         print(f"{len(chosen)} deaths in {len(by_demo)} demo(s) -> {folder}")
         return 0
 
+    if check == "sight":
+        shot_report.write_rows(folder / "sheet.csv", [
+            {"n": i + 1, "demo": d["demo"], "round": d["round"], "tick": d["tick"], "place": d["victim_place"],
+             "killer": d["killer_name"], "weapon": d["weapon"], "clear": "", "note": ""} for i, d in enumerate(chosen)])
+        shot_report.write_rows(folder / "key.csv", [
+            {"demo": d["demo"], "tick": d["tick"], "clear": "1" if answers[d["demo"], d["tick"]] else "0",
+             "penetrated": d["penetrated"], "through_smoke": d["through_smoke"], "distance_m": d["distance_m"]}
+            for d in chosen])
+        (folder / "README.txt").write_text(
+            f"Sight check: {len(chosen)} of {player}'s deaths in {len(by_demo)} demo(s), in sheet.csv's order.\n\n"
+            "Drag a .dem from this folder onto hud-launcher.exe. It jumps to 3 s before each death, spectates the\n"
+            "victim, plays the death at 0.25x and pauses after it. Resume with the demo controls (Shift+F2).\n\n"
+            "For each death, write y or n in sheet.csv's clear column for the moment of the kill: y if nothing solid\n"
+            "stood between the killer's eyes and the victim's head or chest, n if a wall, box or door did (also one\n"
+            "the bullet went through). Ignore smoke and players. Don't open key.csv until done. Then run:\n"
+            "  python -I tools/death_check.py score <manifest> --check sight\n", encoding="utf-8", newline="\n")
+        print(f"{len(chosen)} deaths in {len(by_demo)} demo(s) -> {folder}")
+        return 0
+
     shot_report.write_rows(folder / "sheet.csv", [
         {"n": i + 1, "demo": d["demo"], "round": d["round"], "tick": d["tick"], "place": d["victim_place"],
          "killer": d["killer_name"], "saw": ""} for i, d in enumerate(chosen)])
@@ -241,12 +291,15 @@ def main(argv=None):
             return 1
         print(f"{ok} of {checked} right ({100 * ok / checked:.0f}%)")
         return 0
-    checked, agreed, by = score(shot_report.read_csv(folder / "sheet.csv"), shot_report.read_csv(folder / "key.csv"))
+    field, answer, labels = (("clear", "clear", ("awpy says clear", "awpy says blocked")) if args.check == "sight"
+                             else ("contact", "saw", ("rule says contact", "rule says no contact")))
+    checked, agreed, by = score(shot_report.read_csv(folder / "sheet.csv"), shot_report.read_csv(folder / "key.csv"),
+                                field, answer)
     if not checked:
         print("No y/n answers in sheet.csv yet.")
         return 1
     print(f"{agreed} of {checked} agree ({100 * agreed / checked:.0f}%)")
-    for flag, label in (("1", "rule says contact"), ("0", "rule says no contact")):
+    for flag, label in zip(("1", "0"), labels):
         n, a = by[flag]
         if n:
             print(f"  {label}: {a} of {n} agree")

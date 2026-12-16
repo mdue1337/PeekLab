@@ -44,6 +44,25 @@ class DeathCheck(unittest.TestCase):
         self.assertNotIn(203, ticks)
         self.assertNotIn(5, ticks)
 
+    def test_pick_sight_blocked_first(self):
+        deaths = [{**death(t, "1"), "round": "2", "weapon": "AK-47"} for t in range(20)]
+        deaths += [{**death(100, "1"), "round": "2", "weapon": "Knife"},  # not a gun
+                   {**death(30, "1"), "round": "1", "weapon": "AK-47"}]  # before round 1's restart
+        blocked = {3, 7, 100, 30}
+        none = {11}
+        chosen = death_check.pick_sight(deaths, {ME}, 10, {("d", "1"): 50},
+                                        lambda d: None if int(d["tick"]) in none else int(d["tick"]) not in blocked)
+        ticks = [int(d["tick"]) for d in chosen]
+        self.assertEqual(len(ticks), 10)
+        self.assertTrue({3, 7} <= set(ticks))
+        self.assertFalse({100, 30, 11} & set(ticks))
+        self.assertEqual(ticks, sorted(ticks))
+
+    def test_score_sight(self):
+        key = [{"demo": "d", "tick": "1", "clear": "1"}, {"demo": "d", "tick": "2", "clear": "0"}]
+        sheet = [{"demo": "d", "tick": "1", "clear": "y"}, {"demo": "d", "tick": "2", "clear": "y"}]
+        self.assertEqual(death_check.score(sheet, key, "clear", "clear"), (2, 1, {"1": (1, 1), "0": (1, 0)}))
+
     def test_score_state(self):
         self.assertEqual(death_check.score_state([{"ok": "y"}, {"ok": "N"}, {"ok": ""}, {"ok": "yes"}]), (3, 2))
 

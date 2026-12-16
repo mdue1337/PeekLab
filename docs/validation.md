@@ -1341,9 +1341,14 @@ all from the victim's last tick alive; `rounds.csv` is new.
   tick alive anyway.
 - **Tests:** `TestDeathsAlive`, `TestRoundRestart`, `TestItemClass` (Go); `pick_state` and `score_state` in
   `test_death_check.py`.
-- **Hand check (pending):** `tools/death_check.py make ../reports/faceit.json --player Me --count 20 --check state`
+- **Check:** `tools/death_check.py make ../reports/faceit.json --player Me --count 20 --check state`
   picked 20 of the player's deaths in 10 demos, rare cases first (5 reloading, 7 holding no gun, 8 as the last
-  alive; some overlap).
+  alive; some overlap). On 17 Dec 2026 each death was played in CS2 at 0.1x and captured 32 and 3 ticks before it;
+  Claude read the captures against the sheet: 19 of 20 right. Players alive on each side and reloading match on all
+  20. The one miss is the item: the player switches from the C4 to the AK-47 in the last ticks (Anubis, tick
+  120991), and 3 ticks before the death CS2's HUD already shows the AK-47 while the table, and the panel, say C4.
+  Two reloads show the AK's ammo at 30 with the reload animation still on. The nearest teammate's distance was only
+  read roughly from the radar.
 
 ### 77. Progress report, first version
 
@@ -1392,5 +1397,38 @@ section without verdicts.
   (the one interval of a no-verdict row that leaves zero); ADR 83 and 84; KAST 75% and 72%; K/D 1.30 and 1.07; clutches
   won 3 of 35 and 5 of 34.
 - **Tests:** `test_progress_report.py` (load with the new tables), `utility_rows` in `test_death_check.py`.
-- **Hand check (pending):** `tools/death_check.py make ../reports/faceit.json --player Me --check utility` lists the
-  player's 9 flashes and 10 deaths of their newest game with a flash (Overpass, 15 Dec 2026).
+- **Check:** `tools/death_check.py make ../reports/faceit.json --player Me --check utility` lists the
+  player's 9 flashes and 10 deaths of their newest game with a flash (Overpass, 15 Dec 2026). On 17 Dec 2026 the demo
+  was played in CS2: each flash from every other player's view 1 s after it popped (at 0.02x), the kill feed 3 s
+  after, and each death from the player's view 3 ticks before it. Claude read the captures: 18 of 19 right.
+  - Deaths: 9 of 10. The miss held two flashes and an HE ($700) where the table had one flash and the HE ($500):
+    CS2 keeps a pair of flashes on one inventory entity. Format 15 counts the pawn's flash ammo instead
+    (`countUtility`, tested), and the row now reads 3 and $700. Over the 20 games the player's unused utility per death
+    rises from $411 and $404 to $424 and $421 (blocks of 10).
+  - Flashes: 9 of 9. Only flash 7's enemy (4.08 s) shows white 1 s after the pop, with no one else. Flash 9's enemy
+    (1.00 s) is already clear then, so the capture can't confirm it. Twice another flash popped within half a second
+    (flash 17: CaDDy_zeuL's on the player's team; flash 19: RAVN3N's on an enemy), so the white players there can't be
+    told apart. No kill feed shows a blind kill, as the table says.
+
+### 79. Line of sight from awpy's meshes, check 1
+
+16 Dec 2026, step 5 of [progress-report-plan.md](progress-report-plan.md), format 14, on the 20 FACEIT demos of
+finding 75. The user chose awpy (3.7.0, in the repo's `.venv`) over our own ray test. `deaths.csv` gains the kill's
+`penetrated` and `through_smoke` and both players' eyes; `tools/los_check.py` tests the killer's eyes to the victim's
+head and chest (halfway from feet to eyes) against the mesh of the newest awpy-data release dated on or before the
+demo.
+
+- **Releases picked:** 2000933 (1.41.9.1, 15 Oct) for the two 17 Oct demos, 2000952 (1.42.0.1, 7 Dec) for the rest.
+- **Check 1:** of 3,008 gun kills with no object and no smoke between, 2,885 have a clear line (95.9%). Per map 94.4%
+  (Anubis, Overpass, October Cache) to 97.8% (December Inferno).
+- **The 123 blocked:** 120 clear when either end moves up to 16 units, and 7 clear to the victim's feet. So nearly
+  all are edges, not walls: an 8-unit mesh grid, a peeker's eye just behind a corner, and lag compensation (the server
+  hits the victim where the killer saw them, a few ticks back). 48 of the 123 are headshots.
+- **Mesh version:** the December Inferno and Overpass lines give the same answer on 2000943 (before their meshes
+  changed) on all 303.
+- **Tests:** `test_los_check.py` (release picking, sight points), with awpy faked so CI runs it.
+- **Check 2:** `.venv\Scripts\python tools/death_check.py make ../reports/faceit.json --player Me --check
+  sight` lists 50 of the player's gun deaths in 16 demos: all 18 of 298 that awpy calls blocked, 32 clear. The user
+  watched all 50 in the HUD on 16 Dec 2026 and saw every one in clear view: 32 of 50 agree (64%). awpy clear: 32 of 32
+  agree. awpy blocked: 0 of 18 agree. So a clear call is right, and a blocked call on a gun kill with nothing between
+  is mesh error, as check 1's edges suggested: read those 18 as clear.

@@ -63,7 +63,7 @@ The page lists:
 
 1. Better and worse: main criteria that changed, biggest first.
 2. The other criteria and the context, without verdicts.
-3. Practise next: from the main criteria only, each with 5 example moments.
+4. Practise next: from the main criteria only, each with 5 example moments.
 4. Watch: a watch list (`tools/watch_list.py`) of those moments, playable in the HUD.
 
 **Why games, not rounds.** A simulation, 2 blocks of 15 games, 23 rounds each, no real change:
@@ -106,27 +106,25 @@ them.
 
 ## Next
 
-Status 15 Dec 2026: steps 1 to 4 built (findings 75 to 78), format 13. Tables in `../reports/faceit`.
+Status 17 Dec 2026: steps 1 to 4 built and checked (findings 75 to 78); step 5 done (finding 79); tables at format 15. Tables in `../reports/faceit`.
 
 To check (by hand in the HUD, then score):
 
-1. Step 2: 20 deaths in `../reports/faceit/watch/death-state/`. Fill `sheet.csv`'s ok column, then
-   `python -I tools/death_check.py score ../reports/faceit.json --check state`.
-2. Step 4: 9 flashes and 10 deaths of the 15 Dec Overpass game in `../reports/faceit/watch/utility-check/`, then
-   `python -I tools/death_check.py score ../reports/faceit.json --check utility`.
-3. Put both scores in findings 76 and 78.
-4. Look at the report (`python -I tools/progress_report.py ../reports/faceit.json --player Me --block 10`): is the
+1. Step 2: done by screenshots, 19 of 20 (finding 76). Confirm death 15 (C4 to AK-47 switch) by eye.
+2. Step 4: done by screenshots, 18 of 19 (finding 78); the miss fixed in format 15.
+3. Look at the report (`python -I tools/progress_report.py ../reports/faceit.json --player Me --block 10`): is the
    600-unit trade range right (58 to 61% of deaths are out of it), and does the buy mix (ahead 37%, behind 21%) look
    right?
 
 To develop:
 
-1. Step 5, line of sight: find awpy's mesh format, licence and how to match a mesh to the demo's game version; show
-   the user before building. Then the two checks in step 5.
-2. Step 6 after step 5: criteria 2, 9 and 10 and the off-guard split.
-3. Practise next's watch list: the page lists the moments but writes no file for the HUD.
-4. Step 7: `tools/progress.ps1`, one command from fetching to the report.
-5. 10 more FACEIT demos: 30 games give two blocks of 15, the default.
+1. Step 5, check 2 done (finding 79): all 50 clear by hand; awpy's 18 blocked calls are all wrong.
+2. Watch lists from the console: the plugin now loads `<demo>.dem.json` for a demo started with `playdemo` in CS2's
+   console (`main.cpp`, playback start). Built, not yet checked in game; then add it to the watch READMEs.
+3. Step 6 after step 5: criteria 2, 9 and 10 and the off-guard split.
+4. Practise next's watch list: the page lists the moments but writes no file for the HUD.
+5. Step 7: `tools/progress.ps1`, one command from fetching to the report.
+6. 10 more FACEIT demos: 30 games give two blocks of 15, the default.
 
 ## Steps
 
@@ -137,14 +135,13 @@ Each step needs Go or Python tests and a numbered finding with its numbers in `v
 2. **`<demo>.deaths.csv` and `<demo>.rounds.csv`**: criteria 1, 3, 4 and the item part of 6. Built (format 11, finding
    76): deaths with tick, round, both players, weapon, place, positions, opening, traded, and from the victim's last
    tick alive the players alive on each side, the nearest living teammate, the item in hand and reloading; rounds with
-   winner, each side's players and equipment value. Hand check pending (`death_check.py --check state`): done when 20
-   deaths match the demo by hand.
+   winner, each side's players and equipment value. Checked: 19 of 20.
 3. **`tools/progress_report.py`** (stdlib only) with criteria 1, 3, 4, 5 and the item part of 6: reads tables for one
    Steam ID, sorts games by demo date, makes blocks, compares, writes `<out>/progress/<date>.html` and `.csv`.
    Built (finding 77); bootstrap tested in `tools/test_progress_report.py`. Not yet: the practise-next watch list.
 4. **`<demo>.utility.csv`**: criteria 7 and 8. Built (format 13, finding 78) with kills on an enemy still blind from
-   the flash, plus `<demo>.damage.csv` and the deaths' assists for ADR and KAST. Hand check pending
-   (`death_check.py --check utility`): done when the flashes and unused grenades of one full game match the demo.
+   the flash, plus `<demo>.damage.csv` and the deaths' assists for ADR and KAST. Checked: 18 of 19, a pair of
+   flashes counted once, fixed in format 15.
 5. **Line of sight, test first.** Mesh format, licence, and how to match the mesh version to the demo; show the user
    before building more. Then: gun kills with `PenetratedObjects` 0 and `ThroughSmoke` false should almost all have a
    clear line (report the share), and 50 deaths checked by hand in the HUD (`tools/death_check.py`; report the match
@@ -156,7 +153,22 @@ Each step needs Go or Python tests and a numbered finding with its numbers in `v
 
 ## Not verified
 
-- **awpy:** facts from its documentation only; the `.mesh` format is not described there.
+- **awpy (read 16 Dec 2026, awpy 3.7.0 and awpy-data):**
+  - Format: `.mesh` is awpy's AWMH, little-endian: `"AWMH"`, u32 version 1, u32 vertex count, u32 triangle count,
+    vertices as 3 f32 (Hammer units, Z up, demo axes), triangles as 3 u32 indices. Built from each map's
+    `world_physics` collision; drops player clip, grenade clip, sky, `passbullets`, glass and window groups; vertices
+    snapped to an 8-unit grid (awpy-data says under 0.1% of answers change on Inferno). We use awpy itself
+    (`tools/los_check.py`), the user's choice.
+  - Licence: awpy and awpy-data's scripts are MIT. The meshes are Valve's map data: use them locally, don't ship them.
+  - Version: releases on github.com/pnxenopoulos/awpy-data are tagged by `steam.inf` ClientVersion, with
+    `patch_version` and `version_date` in `manifest.json`. Demos don't carry ClientVersion: their header has
+    `network_protocol` (14191 in October, 14201 in December) and `build_num` (10924, 10955). Match by date: the
+    newest release dated on or before the demo's date that has the map. A release can lack a map (2000948 has no
+    Inferno).
+  - Change rate: of the six maps in our demos, Cache, Ancient, Nuke and Anubis meshes are byte-identical from 28 Sep
+    to 7 Dec; Inferno and Overpass changed in 2000950 (1.42.0.1, 23 Nov). Overpass lost 10k of 244k triangles. The
+    Inferno diff touches 87k triangles across the whole map, likely the grid snapping moving, so only a ray test can
+    tell how much line of sight changed.
 - **Knife rounds:** settled (finding 76): rows of round 1 before `rounds.csv`'s `start_tick` are the knife round's;
   the report drops them.
 

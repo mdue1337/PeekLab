@@ -273,6 +273,9 @@ type death struct {
 	victimPlace            string
 	killerPlace            string
 	victimPos, killerPos   [3]float64
+	victimEye, killerEye   [3]float64 // for line of sight (tools/los_check.py)
+	penetrated             int
+	throughSmoke           bool
 	unusedGrenades         int // the victim's grenades at death, and their price
 	unusedValue            int
 	assister               int // track index + 1; 0: none (and CS:GO)

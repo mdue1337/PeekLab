@@ -61,12 +61,21 @@ var grenadePrice = map[common.EquipmentType]int{
 }
 
 // unusedUtility counts the grenades a player holds and their price.
-// ponytail: one per inventory entity; a second flash may share its entity and go uncounted.
 func unusedUtility(p *common.Player) (count, value int) {
-	for _, w := range p.Weapons() {
+	return countUtility(p.Weapons(), int(p.FlashbangCount()))
+}
+
+// countUtility counts grenades from inventory entities. Two flashes share one entity: flashes is the pawn's flash
+// ammo, which counts them both.
+func countUtility(weapons []*common.Equipment, flashes int) (count, value int) {
+	for _, w := range weapons {
 		if w != nil && w.Class() == common.EqClassGrenade {
-			count++
-			value += grenadePrice[w.Type]
+			n := 1
+			if w.Type == common.EqFlash && flashes > 1 {
+				n = flashes
+			}
+			count += n
+			value += n * grenadePrice[w.Type]
 		}
 	}
 	return count, value
