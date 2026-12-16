@@ -125,6 +125,8 @@ To develop:
 4. Practise next's watch list: the page lists the moments but writes no file for the HUD.
 5. Step 7: `tools/progress.ps1`, one command from fetching to the report.
 6. 10 more FACEIT demos: 30 games give two blocks of 15, the default.
+7. Step 8, the training plan: start with focus points, the drill table, focus-only verdicts and the all-games
+   baseline; then practice demos; then reference levels and like-with-like.
 
 ## Steps
 
@@ -149,7 +151,27 @@ Each step needs Go or Python tests and a numbered finding with its numbers in `v
 6. **Criteria 2, 9 and 10** and the off-guard split, only after step 5 passes.
 7. **One command**: `tools/progress.ps1` fetches new demos, reads only those (tables are cached per demo) and writes the
    report when a block is full.
-8. **Later, only if wanted**: a Claude summary of the page in plain words.
+8. **Training plan.** The page suggests what to practise and sees change sooner. In this order:
+   1. **Focus points:** 1 or 2 main criteria per block, ranked by the gap to a reference level (item 6). Each gets its
+      number and the gap, 5 moments from the player's games (a watch list), a drill, a cue for matches and a target
+      with the game count to check it. Drills and cues come from a hand-written table, one row per criterion (e.g.
+      counter-strafe deathmatch with the HUD panel, 15 min a day; "after the first kill, check where the nearest
+      teammate is"); nothing is generated per report.
+   2. **Verdicts on the focus points only:** one-sided (did it improve), at 80%. Fewer tests allow the looser interval.
+   3. **Baseline from all older games** (40 or more) instead of the block before: only the new block is noisy.
+   4. **Leading measures** next to each focus point: per-shot values that move before the rate does (speed at the
+      shot, `ms_too_early` before first-shot accuracy). After each game: how likely the focus point has improved.
+   5. **Practice demos:** the shot report on the player's own deathmatch or practice demos, for movement. One 15
+      minute session holds more first shots than 5 matches, so a drill shows in days; matches confirm it carries
+      over. Not for position.
+   6. **Reference levels:** the same pipeline on better players' demos (FACEIT level 10, pro games) gives each
+      criterion a target. Without one, a rate can't say if it's weak.
+   7. **Like with like:** compare within map, side and buy (later lobby level), which takes out much of the 11-point
+      spread between games.
+
+   Done when the page shows a plan with focus points, drills and targets, and a focus point's verdict in fewer games
+   than now (measured with the simulation of "Why games, not rounds").
+9. **Later, only if wanted**: a Claude summary of the page in plain words.
 
 ## Not verified
 
